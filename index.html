@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Abpraller</title>
+<meta name="claude:search" content="Airhockey-Spiel für 1 bis 5 Spieler, an einem Gerät oder online per Raumcode. Der Tisch ist je nach Spielerzahl ein Rechteck, Dreieck, Viereck oder Fünfeck, jeder verteidigt sein eigenes Tor. Mit Charakteren, Spezialfähigkeiten, Bots und Rangsystem. Leuchtende Arena auf dunklem Petrol.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06262b">
+<style>
+@font-face{font-family:Exo;font-weight:500;src:url(lib/exo-2-latin-500-normal.woff2)}
+@font-face{font-family:Exo;font-weight:700;src:url(lib/exo-2-latin-700-normal.woff2)}
+@font-face{font-family:Exo;font-weight:800;font-style:italic;src:url(lib/exo-2-latin-800-italic.woff2)}
+:root{color-scheme:dark;--bg:#06262b;--panel:#0c3a40;--line:#1f5c62;--ink:#f1fbf8;--dim:#a5cbc9;--hot:#ff8a2b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:500 16px/1.45 Exo,system-ui,sans-serif;overscroll-behavior:none}
+[hidden]{display:none!important}
+canvas{display:block}#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+h1,h2{font-weight:800;font-style:italic;line-height:1;margin:0}h1{font-size:clamp(52px,15vw,88px);letter-spacing:-.03em}h2{font-size:32px}p{margin:0;color:var(--dim)}
+button,select,input{font:700 16px Exo,system-ui,sans-serif;color:var(--ink);min-height:46px;border:0;border-radius:12px;background:var(--panel);padding:0 14px;touch-action:manipulation}
+button{cursor:pointer}button:active{transform:scale(.97)}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45}.go{background:var(--hot);color:#2b1200;font-size:19px;min-height:56px}
+select,input{border:1px solid var(--line);width:100%}
+.scr{position:fixed;inset:0;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center}
+.scr>div{width:100%;max-width:520px;display:flex;flex-direction:column;gap:14px;margin:auto 0}
+#setup,#rank,#join{background:var(--bg)}#home{background:linear-gradient(#06262b00 45%,#06262bf2 75%)}#home>div{margin:auto 0 0}
+#over{background:#06262bd9}.row{display:flex;gap:10px}.row>*{flex:1}.head{display:flex;align-items:center;gap:12px}.head h2{flex:1}
+.seg{display:flex;background:var(--panel);border-radius:12px;padding:4px}.seg button{flex:1;background:none;padding:0 4px}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lab{font-weight:700;margin-bottom:6px}
+.slot{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.slot canvas,.pick canvas{width:52px;height:52px}
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.pick button{height:auto;padding:8px 2px;display:grid;justify-items:center;gap:4px;font-size:14px}.pick [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stat{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;align-items:center}.stat i{height:10px;border-radius:5px;background:var(--panel);overflow:hidden}.stat b{display:block;height:100%;background:var(--hot)}
+#code{font:800 italic 44px Exo;letter-spacing:.08em}
+#hud{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;display:flex;gap:8px}#hud button{background:#0c3a40cc;padding:0 12px;font-size:14px}
+#sk{position:fixed;right:18px;bottom:max(18px,env(safe-area-inset-bottom));width:88px;height:88px;border-radius:50%;padding:4px;font-size:13px;line-height:1.1;background:conic-gradient(var(--hot) var(--f,0%),#0c3a40 0);touch-action:none}
+#sk span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--bg);overflow-wrap:anywhere}#sk.on span{background:var(--hot);color:#2b1200}
+#msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:700;border-radius:12px;padding:10px 16px;max-width:90vw;pointer-events:none}
+ol{list-style:none;margin:0;padding:0}ol li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-weight:700}ol li span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis}
+.dot{width:16px;height:16px;border-radius:50%}.big{font:800 italic 40px/1 Exo}
+.tier{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:14px;padding:14px}.tier>div{flex:1}.bar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin-top:8px}.bar b{display:block;height:100%}
+</style></head><body>
+<canvas id="c"></canvas>
+<section id="home" class="scr"><div>
+  <h1>Abpraller</h1><p>Airhockey für 1 bis 5. Jeder hat ein Tor, wer keine Leben mehr hat, ist raus.</p>
+  <button class="go" id="bQuick">Schnell gegen Bots</button>
+  <div class="row"><button id="bLocal">An einem Gerät</button><button id="bOnline">Online</button></div>
+  <button id="bRank">Mein Rang</button>
+</div></section>
+<section id="join" class="scr" hidden><div>
+  <div class="head"><h2>Online</h2><button data-home>Zurück</button></div>
+  <p id="netNote" hidden>Online geht in dieser Vorschau nicht, erst auf der GitHub-Seite. Alles andere kannst du hier testen.</p>
+  <button class="go" id="bHost">Raum erstellen</button>
+  <div><label class="lab" for="iCode">Oder mit Code beitreten</label><div class="row"><input id="iCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="z. B. K7PM"><button id="bJoin">Beitreten</button></div></div>
+</div></section>
+<section id="setup" class="scr" hidden><div>
+  <div class="head"><h2 id="sTitle">Spiel</h2><button data-home>Zurück</button></div>
+  <div id="room" hidden><p>Raumcode für deine Freunde</p><div class="row"><span id="code">----</span><button id="bLink">Link kopieren</button></div></div>
+  <div><label class="lab" for="iName">Dein Name</label><input id="iName" maxlength="12" autocomplete="off"></div>
+  <div><div class="lab">Dein Charakter</div><div class="pick" id="pick"></div></div>
+  <div><p id="cText"></p><div class="stat" id="stat"></div></div>
+  <div id="hostOnly" style="display:grid;gap:14px">
+    <div><div class="lab">Spieler am Tisch</div><div class="seg" id="segN"></div></div>
+    <div id="slots"></div>
+    <div style="display:grid;gap:14px"><div><div class="lab">Leben</div><div class="seg" id="segL"></div></div><div><div class="lab">Bots</div><div class="seg" id="segB"></div></div></div>
+    <button class="go" id="bStart">Los</button>
+  </div>
+  <div id="guestOnly" hidden><ol id="gList"></ol><p style="margin-top:12px">Der Gastgeber startet das Spiel.</p></div>
+  <p id="help"></p>
+</div></section>
+<section id="rank" class="scr" hidden><div>
+  <div class="head"><h2>Mein Rang</h2><button data-home>Zurück</button></div><div id="tiers" style="display:grid;gap:12px"></div>
+  <p>Siege gegen Stärkere bringen mehr Punkte, Spiele gegen Bots nur wenige. Jeden Monat startet eine neue Saison, dann rutschen alle zur Hälfte zurück Richtung 1000. In der Testversion liegt dein Rang nur in diesem Browser.</p>
+</div></section>
+<section id="over" class="scr" hidden><div>
+  <h2 id="oTitle"></h2><ol id="oList"></ol><p id="oRank"></p>
+  <button class="go" id="bAgain">Nochmal</button><button data-home>Zum Menü</button>
+</div></section>
+<div id="hud" hidden><button id="bSnd">Ton aus</button><button id="bFull">Vollbild</button><button id="bQuit">Beenden</button></div>
+<button id="sk" hidden><span></span></button><div id="msg" role="status" hidden></div>
+<script src="lib/peerjs.min.js"></script><script src="sim.js"></script><script src="view.js"></script><script src="app.js"></script>
+</body></html>

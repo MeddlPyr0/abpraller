@@ -1,0 +1,199 @@
+// Menü, Eingabe, Online-Räume und Rang
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('abpraller.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('abpraller.' + k, JSON.stringify(v)); } catch { } } };
+const G = { sim: null, playing: false, me: 0, mode: 'local', n: 5, lives: 5, level: 1, slots: [], acc: 0, slow: 0, conns: new Map(), peer: null, up: null, ids: 0 };
+const prof = Object.assign({ name: 'Spieler', char: 0 }, store.get('prof', {})); prof.char = clamp(prof.char | 0, 0, 4);
+const KINDS = { touch: 'Touch', wasd: 'WASD', arrow: 'Pfeile', pad0: 'Controller 1', pad1: 'Controller 2', pad2: 'Controller 3', pad3: 'Controller 4', bot: 'Bot', net: 'Online' };
+
+/* Rang */
+const TIERS = [['Bronze', 0, '#d08a52'], ['Silber', 1000, '#cfdde0'], ['Gold', 1120, '#ffd93b'], ['Platin', 1260, '#7fe3d4'], ['Diamant', 1420, '#6fc3ff'], ['Champion', 1600, '#ff5c93']];
+const month = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1); };
+function rating() { const r = store.get('rang', { duell: 950, gruppe: 950, s: month(), sp: { duell: 0, gruppe: 0 } }); if (r.s !== month()) { for (const k of ['duell', 'gruppe']) r[k] = Math.round(1000 + (r[k] - 1000) / 2); r.s = month(); store.set('rang', r); } return r; }
+const tier = p => TIERS.filter(t => p >= t[1]).pop();
+const ladder = n => n === 2 ? 'duell' : 'gruppe';
+function rate(places, seats, me) {   // Elo, paarweise gegen jeden am Tisch
+  const k = ladder(seats.length), r = rating(), old = r[k]; let d = 0;
+  seats.forEach((s, i) => { if (i === me) return; const w = places.indexOf(me) < places.indexOf(i) ? 1 : 0; d += (s.bot ? 10 : 36) * (w - 1 / (1 + 10 ** ((s.elo - old) / 400))); });
+  r[k] = Math.max(0, Math.round(old + d / (seats.length - 1))); r.sp[k]++; store.set('rang', r); return { old, now: r[k] };
+}
+function showRank() {
+  const r = rating(); $('tiers').innerHTML = [['duell', '1 gegen 1'], ['gruppe', '3 bis 5 Spieler']].map(([k, t]) => { const T = tier(r[k]), nx = TIERS[TIERS.indexOf(T) + 1], from = T[1] || 800, pc = nx ? clamp((r[k] - from) / (nx[1] - from) * 100, 3, 100) : 100;
+    return `<div class="tier"><div><b>${t}</b><div class="big" style="color:${T[2]}">${T[0]}</div><div class="bar"><b style="width:${pc}%;background:${T[2]}"></b></div></div><div style="flex:none;text-align:right"><div class="big">${r[k]}</div><p>${r.sp[k]} ${r.sp[k] === 1 ? 'Spiel' : 'Spiele'}</p></div></div>`; }).join('');
+  show('rank');
+}
+
+/* Bildschirme */
+let mt; const msg = s => { $('msg').textContent = s; $('msg').hidden = false; clearTimeout(mt); mt = setTimeout(() => $('msg').hidden = true, 3500); };
+function show(id) { for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id; $('hud').hidden = !!id; if (id) $('sk').hidden = true; }
+function home() { leave(); demo(); show('home'); }
+function demo() { G.playing = false; G.me = 0; G.sim = new Sim([0, 1, 2, 3, 4].map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true }); }
+function leave() { if (G.peer) { G.peer.destroy(); G.peer = null; } G.conns.clear(); G.up = null; G.mode = 'local'; }
+const seg = (id, vals, key, names) => { $(id).innerHTML = vals.map((v, i) => `<button data-v="${v}" aria-pressed="${G[key] === v}">${names ? names[i] : v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) { G[key] = +b.dataset.v; render(); } }; };
+function fixSlots() {
+  while (G.slots.length < G.n) G.slots.push({ kind: G.mode === 'host' ? 'net' : 'bot', char: G.slots.length % 5 });
+  for (const s of G.slots.splice(G.n)) if (s.conn) { const f = G.slots.find(x => !x.conn && x.kind === 'net') || G.slots.find(x => x.kind === 'bot'); if (f) Object.assign(f, s); else { s.conn.send({ m: 'full' }); G.conns.delete(s.conn.peer); } }
+  G.slots.forEach((s, i) => { if (i === 0) { s.char = prof.char; s.name = prof.name; } });
+}
+function render() {
+  const guest = G.mode === 'guest';
+  $('pick').innerHTML = CHARS.map((c, i) => `<button data-c="${i}" aria-pressed="${prof.char === i}"><canvas width="104" height="104"></canvas>${c.name}</button>`).join('');
+  $('pick').querySelectorAll('canvas').forEach((k, i) => drawMallet(k.getContext('2d'), 50, 48, 40, COL[guest ? Math.max(0, G.me) : 0], i));
+  const c = CHARS[prof.char]; $('cText').textContent = `${c.skill}: ${c.text}`;
+  $('stat').innerHTML = [['Tempo', c.speed], ['Schlagkraft', c.power], ['Größe', c.size]].map(([n, v]) => `<span>${n}</span><i><b style="width:${v * 20}%"></b></i>`).join('');
+  $('hostOnly').hidden = guest; $('hostOnly').style.display = guest ? 'none' : 'grid'; $('guestOnly').hidden = !guest; $('room').hidden = G.mode !== 'host';
+  $('sTitle').textContent = G.mode === 'local' ? 'Spiel einrichten' : 'Online-Raum';
+  $('help').textContent = 'Steuerung: Finger oder Maus bewegen. Spezialfähigkeit mit Doppeltipp, Mausklick oder dem runden Knopf. Tasten: WASD mit Leertaste, Pfeile mit Enter. Controller: Stick und Knopf A.';
+  if (guest) return;
+  fixSlots(); seg('segN', [2, 3, 4, 5], 'n'); seg('segL', [3, 5, 7], 'lives'); seg('segB', [0, 1, 2], 'level', ['Leicht', 'Mittel', 'Schwer']);
+  $('slots').innerHTML = G.slots.map((s, i) => { const ks = Object.keys(KINDS).filter(k => (k !== 'net' || G.mode === 'host') && (i || !['net', 'bot'].includes(k)));
+    return `<div class="slot"><canvas width="104" height="104"></canvas>${s.conn ? `<b>${esc(s.name)}</b><span>ist da</span>` : `<select id="kind${i}" data-k="${i}" aria-label="Steuerung Platz ${i + 1}">${ks.map(k => `<option value="${k}" ${k === s.kind ? 'selected' : ''}>${k === 'net' ? 'Online frei' : KINDS[k]}</option>`).join('')}</select>${i ? `<select id="char${i}" data-ch="${i}" aria-label="Charakter Platz ${i + 1}">${CHARS.map((c, j) => `<option value="${j}" ${j === s.char ? 'selected' : ''}>${c.name}</option>`).join('')}</select>` : `<b style="overflow:hidden;text-overflow:ellipsis">${esc(prof.name)}</b>`}`}</div>`; }).join('');
+  $('slots').querySelectorAll('canvas').forEach((k, i) => drawMallet(k.getContext('2d'), 50, 48, 40, COL[i], G.slots[i].char));
+  lobby();
+}
+$('slots').onchange = e => { const d = e.target.dataset; if (d.k) G.slots[d.k].kind = e.target.value; if (d.ch) G.slots[d.ch].char = +e.target.value; render(); };
+$('pick').onclick = e => { const b = e.target.closest('button'); if (!b) return; prof.char = +b.dataset.c; store.set('prof', prof); render(); hello(); };
+$('iName').value = prof.name; $('iName').oninput = () => { prof.name = $('iName').value.trim().slice(0, 12) || 'Spieler'; store.set('prof', prof); if (G.slots[0]) G.slots[0].name = prof.name; hello(); lobby(); };
+document.querySelectorAll('[data-home]').forEach(b => b.onclick = home);
+$('bQuick').onclick = () => { G.mode = 'local'; G.n = 5; G.slots = [{ kind: 'touch', char: prof.char }]; while (G.slots.length < G.n) G.slots.push({ kind: 'bot', char: (prof.char + G.slots.length) % 5 }); start(); };
+$('bLocal').onclick = () => { G.mode = 'local'; G.n = 2; G.slots = [{ kind: 'touch' }, { kind: 'touch', char: 1 }]; render(); show('setup'); };
+$('bRank').onclick = showRank; $('bOnline').onclick = () => { $('netNote').hidden = netOk; $('bHost').disabled = $('bJoin').disabled = !netOk; show('join'); };
+$('bStart').onclick = start; $('bQuit').onclick = () => { if (G.mode === 'host') cast({ m: 'end' }); G.mode === 'local' ? home() : backToRoom(); };
+$('bSnd').onclick = () => { mute = !mute; $('bSnd').textContent = mute ? 'Ton an' : 'Ton aus'; };
+$('bFull').hidden = !document.documentElement.requestFullscreen; $('bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => msg('Vollbild geht hier nicht.'));
+$('bAgain').onclick = () => G.mode === 'local' ? start() : backToRoom();
+function backToRoom() { if (G.mode === 'guest' && !G.up) return home(); demo(); render(); show('setup'); }
+
+/* Spielstart und Ende */
+const localKinds = k => k !== 'bot' && k !== 'net';
+function start() {
+  audio(); fixSlots(); let guests = 0;
+  const seats = G.slots.map((s, i) => { const bot = s.kind === 'bot' || (s.kind === 'net' && !s.conn); if (localKinds(s.kind)) guests++;
+    return { name: i === 0 ? prof.name : s.conn ? s.name : bot ? 'Bot ' + CHARS[s.char].name : 'Spieler ' + (i + 1), char: s.char, bot, elo: s.conn ? s.elo[ladder(G.n)] : bot ? LEVELS[G.level].elo : rating()[ladder(G.n)] }; });
+  G.seats = seats; G.solo = guests === 1; G.rated = guests === 1; begin(seats, G.lives, 0, false);
+  for (const s of G.slots) if (s.conn) s.conn.send({ m: 'start', seats, lives: G.lives, you: G.slots.indexOf(s) });
+}
+function begin(seats, lives, me, remote) {
+  G.me = me; G.seats = seats; G.sim = new Sim(seats.map(s => ({ name: s.name, char: s.char, bot: s.bot ? (remote ? 0 : G.level) : null })), lives, remote ? { remote: true, me } : {});
+  G.playing = true; G.acc = 0; G.slow = 0; G.ended = false; ptr.clear(); V.parts = []; show(null);
+  $('sk').hidden = !G.solo; $('sk').firstChild.textContent = CHARS[seats[me].char].skill;
+}
+function finish() {
+  G.ended = true; const s = G.sim, seats = G.seats, pl = s.places;
+  setTimeout(() => {
+    if (G.sim !== s) return; const w = pl[0], pos = pl.indexOf(G.me) + 1;
+    $('oTitle').textContent = G.solo ? (pos === 1 ? 'Gewonnen!' : `Platz ${pos} von ${pl.length}`) : `${seats[w].name} gewinnt!`;
+    $('oList').innerHTML = pl.map((i, k) => `<li><span>${k + 1}.</span><span>${esc(seats[i].name)}</span><i class="dot" style="background:${COL[i]}"></i></li>`).join('');
+    if (G.rated) { const r = rate(pl, seats, G.me), d = r.now - r.old, a = tier(r.old), b = tier(r.now); $('oRank').textContent = `Rang: ${b[0]}, ${r.now} Punkte (${d >= 0 ? '+' : ''}${d})` + (b[1] > a[1] ? '. Aufgestiegen!' : ''); }
+    else $('oRank').textContent = 'Freundschaftsspiel, zählt nicht für den Rang.';
+    $('bAgain').textContent = G.mode === 'local' ? 'Nochmal' : 'Zurück in den Raum'; G.playing = false; show('over');
+  }, 1300);
+}
+
+/* Eingabe */
+const ptr = new Map(), keys = new Set(), taps = {};
+const useSkill = i => { if (G.mode === 'guest') G.up?.send({ m: 'sk' }); else G.sim.ability(i); };
+const touchSlots = () => G.mode === 'guest' ? [G.me] : G.slots.map((s, i) => s.kind === 'touch' ? i : -1).filter(i => i >= 0);
+const aim = (i, x, y) => { const p = G.sim.pl[i]; p.tx = clamp(x, -900, 900); p.ty = clamp(y, -900, 900); };
+cv.addEventListener('pointerdown', e => {
+  audio(); if (!G.playing) return; e.preventDefault(); const T = touchSlots(), w = toWorld(e.clientX, e.clientY), now = performance.now();
+  if (T.length === 1) {
+    const i = T[0]; if (e.pointerType === 'mouse') return useSkill(i);
+    if (ptr.size || now - (taps[i] || 0) < 280) useSkill(i); taps[i] = now; if (!ptr.size) { ptr.set(e.pointerId, { i, rel: true, x: w.x, y: w.y }); const p = G.sim.pl[i]; p.tx = p.x; p.ty = p.y; }
+  } else { const i = G.sim.zoneOf(w); if (!T.includes(i)) return; if (now - (taps[i] || 0) < 280) useSkill(i); taps[i] = now; ptr.set(e.pointerId, { i }); aim(i, w.x, w.y); }
+});
+addEventListener('pointermove', e => {
+  if (!G.playing) return; const w = toWorld(e.clientX, e.clientY), t = ptr.get(e.pointerId), T = touchSlots();
+  if (!t) { if (e.pointerType === 'mouse' && T.length === 1) aim(T[0], w.x, w.y); return; }
+  if (t.rel) {                                        // ein Finger: der Schläger folgt der Bewegung, der Daumen verdeckt nichts
+    const p = G.sim.pl[t.i], q = { x: p.tx + (w.x - t.x) * 1.35, y: p.ty + (w.y - t.y) * 1.35 }; G.sim.keepIn(q, p.r, t.i); aim(t.i, q.x, q.y); t.x = w.x; t.y = w.y;
+  } else aim(t.i, w.x, w.y);
+});
+for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => ptr.delete(e.pointerId));
+cv.addEventListener('contextmenu', e => e.preventDefault()); for (const k of ['gesturestart', 'touchmove']) document.addEventListener(k, e => { if (G.playing) e.preventDefault(); }, { passive: false });
+$('sk').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); useSkill(G.me); });
+addEventListener('keydown', e => { if (!G.playing) return; keys.add(e.code); if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault(); if (e.repeat) return;
+  const f = k => G.mode === 'guest' ? -1 : G.slots.findIndex(s => s.kind === k); if (e.code === 'Space') { const i = f('wasd'); useSkill(i >= 0 ? i : G.me); } if (e.code === 'Enter' && f('arrow') >= 0) useSkill(f('arrow')); });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+function sticks() {
+  const s = G.sim; if (G.mode === 'guest') return; const c = Math.cos(-V.rot), n = Math.sin(-V.rot);
+  G.slots.forEach((o, i) => {
+    let x = 0, y = 0; const k = (a, b) => +keys.has(b) - +keys.has(a);
+    if (o.kind === 'wasd') { x = k('KeyA', 'KeyD'); y = k('KeyW', 'KeyS'); } else if (o.kind === 'arrow') { x = k('ArrowLeft', 'ArrowRight'); y = k('ArrowUp', 'ArrowDown'); }
+    else if (o.kind.startsWith('pad')) { const g = navigator.getGamepads?.()[+o.kind[3]]; if (!g) return; x = g.axes[0]; y = g.axes[1]; const b = g.buttons[0]?.pressed; if (b && !o.b) useSkill(i); o.b = b; if (Math.hypot(x, y) < .14) x = y = 0; } else return;
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const p = s.pl[i], R = 75; aim(i, p.x + (x * c - y * n) * R, p.y + (x * n + y * c) * R);
+  });
+}
+
+/* Online: direkte Verbindung über WebRTC, der Gastgeber rechnet */
+const Q = new URLSearchParams(location.search), PRE = 'abpraller-v1-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const netOk = !/claude/.test(location.hostname) && 'RTCPeerConnection' in window && typeof Peer !== 'undefined' && !window.claude;
+const peerOpt = Q.get('peer') ? { host: 'localhost', port: +Q.get('peer'), path: '/', secure: false } : {};
+const cast = o => { for (const c of G.conns.values()) if (c.open) c.send(o); };
+const okName = s => String(s ?? 'Gast').trim().slice(0, 12) || 'Gast', okChar = v => clamp(v | 0, 0, 4), num = (v, d) => Number.isFinite(v) ? v : d;
+function lobby() { if (G.mode === 'host') for (const c of G.conns.values()) if (c.open) c.send({ m: 'lobby', you: G.slots.findIndex(s => s.conn === c), list: G.slots.map(s => s.conn || s.kind === 'touch' ? s.name || 'Spieler' : s.kind === 'net' ? 'Frei' : KINDS[s.kind]) }); }
+function hello() { if (G.mode === 'guest' && G.up?.open) G.up.send({ m: 'hi', name: prof.name, char: prof.char, elo: rating() }); }
+const perr = e => { const t = { 'peer-unavailable': 'Diesen Raum gibt es nicht.', network: 'Keine Verbindung zum Vermittlungsserver.', 'browser-incompatible': 'Dieser Browser kann kein Online-Spiel.' }[e.type] || 'Verbindung fehlgeschlagen.'; msg(t); $('bHost').disabled = $('bJoin').disabled = false; };
+$('bHost').onclick = () => host(3);
+function host(tries) {
+  leave(); $('bHost').disabled = true; const code = [...crypto.getRandomValues(new Uint8Array(4))].map(v => AB[v % AB.length]).join(''), P = G.peer = new Peer(PRE + code, peerOpt);
+  P.on('open', () => { $('bHost').disabled = false; G.mode = 'host'; G.n = 5; G.slots = [{ kind: 'touch' }]; $('code').textContent = G.code = code; render(); show('setup'); });
+  P.on('error', e => { if (e.type === 'unavailable-id' && tries) return host(tries - 1); perr(e); }); P.on('disconnected', () => { if (!P.destroyed) setTimeout(() => { if (!P.destroyed && P.disconnected) P.reconnect(); }, 1500); });
+  P.on('connection', c => {
+    const gone = () => { if (!G.conns.delete(c.peer)) return; const i = G.slots.findIndex(s => s.conn === c); if (i < 0) return; msg(`${G.slots[i].name} ist weg.`); delete G.slots[i].conn; if (G.playing) G.sim.pl[i].bot = G.level; else render(); };
+    c.seen = Date.now(); c.gone = gone; c.on('close', gone); c.on('error', gone); c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') gone(); });
+    c.on('data', d => {
+      c.seen = Date.now(); if (!d || typeof d !== 'object') return; let i = G.slots.findIndex(s => s.conn === c);
+      if (d.m === 'hi') {
+        if (i < 0) { if (G.playing) { c.send({ m: 'busy' }); return; } i = G.slots.findIndex(s => s.kind === 'net' && !s.conn); if (i < 0) i = G.slots.findIndex(s => s.kind === 'bot'); if (i < 0) { c.send({ m: 'full' }); return; } G.conns.set(c.peer, c); G.slots[i].kind = 'net'; G.slots[i].conn = c; }
+        const s = G.slots[i]; s.name = okName(d.name); s.char = okChar(d.char); s.elo = { duell: clamp(num(d.elo?.duell, 950), 0, 3000), gruppe: clamp(num(d.elo?.gruppe, 950), 0, 3000) }; if (!G.playing) render();
+      } else if (i >= 0 && G.playing) { if (d.m === 'in' && Number.isFinite(d.x) && Number.isFinite(d.y)) aim(i, d.x, d.y); if (d.m === 'sk') G.sim.ability(i); }
+    });
+  });
+}
+$('bJoin').onclick = () => join($('iCode').value); $('iCode').onkeydown = e => { if (e.key === 'Enter') join($('iCode').value); };
+function join(code) {
+  code = code.trim().toUpperCase(); if (code.length !== 4) return msg('Der Code hat vier Zeichen.'); leave(); $('bJoin').disabled = true; msg('Verbinde …');
+  const P = G.peer = new Peer(peerOpt); P.on('error', perr);
+  P.on('open', () => {
+    const c = P.connect(PRE + code, { serialization: 'json', reliable: false }), late = setTimeout(() => { if (!c.open) { $('bJoin').disabled = false; msg('Keine direkte Verbindung möglich. Versucht es im gleichen WLAN.'); } }, 12000);
+    c.on('open', () => { clearTimeout(late); $('bJoin').disabled = false; G.up = c; G.mode = 'guest'; G.solo = G.rated = true; G.code = code; hello(); render(); show('setup'); });
+    c.on('close', () => { if (G.up !== c) return; msg('Der Gastgeber ist weg.'); home(); });
+    c.on('data', d => {
+      if (d.m === 'full' || d.m === 'busy') { msg(d.m === 'full' ? 'Der Raum ist voll.' : 'Da läuft gerade ein Spiel, gleich nochmal versuchen.'); home(); }
+      if (d.m === 'lobby') { G.me = d.you; $('gList').innerHTML = d.list.map((n, i) => `<li><i class="dot" style="background:${COL[i]}"></i><span>${esc(n)}${i === d.you ? ' (du)' : ''}</span></li>`).join(''); if (!G.playing) render(); }
+      if (d.m === 'start') { G.seq = 0; begin(d.seats, d.lives, d.you, true); }
+      if (d.m === 'end' && G.playing) { msg('Der Gastgeber hat beendet.'); backToRoom(); }
+      if (d.m === 's' && G.playing) { effects(G.sim, d.e); if (d.q > G.seq) { G.seq = d.q; G.sim.apply(d.s); } if (G.sim.phase === 'over' && !G.ended) finish(); }
+    });
+  });
+}
+$('bLink').onclick = () => { const u = location.origin + location.pathname + '?raum=' + G.code; navigator.clipboard.writeText(u).then(() => msg('Link kopiert.'), () => msg(u)); };
+
+/* Hauptschleife */
+let last = performance.now(), netT = 0, seq = 0, evq = [];
+function tick(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now; const s = G.sim;
+  if (G.playing) sticks(); G.slow = Math.max(0, G.slow - dt); G.acc += dt * (G.slow > 0 ? .25 : 1);
+  while (G.acc >= STEP) { G.acc -= STEP; s.step(); }
+  const ev = s.ev; s.ev = [];
+  if (G.mode === 'guest' && G.playing) effects(s, ev.filter(e => e[0] === 'hit' && e[4] === G.me)); else if (G.playing) effects(s, ev);
+  if (G.playing && G.mode !== 'guest') {
+    if (ev.some(e => e[0] === 'out') && !calm) G.slow = .9;
+    if (ev.some(e => e[0] === 'extra')) msg('Zweiter Puck!');
+    if (s.phase === 'over' && !G.ended) finish();
+  }
+  netT += dt; if (G.playing) evq.push(...ev);
+  if (netT > 1 / 30 && G.playing) { netT = 0;
+    if (G.mode === 'host') { const st = s.pack(), r = Math.round; for (const o of G.slots) if (o.conn?.open) { const i = G.slots.indexOf(o); o.conn.send({ m: 's', q: ++seq, s: st, e: evq.filter(e => !(e[0] === 'hit' && e[4] === i)).map(e => e.map(v => typeof v === 'number' ? r(v) : v)) }); } }
+    if (G.mode === 'guest' && G.up?.open) { const p = s.pl[G.me]; G.up.send({ m: 'in', x: p.tx, y: p.ty }); } evq = []; }
+  if (s.phase === 'over' && !G.playing && $('over').hidden) demo();
+  if (!$('sk').hidden) { const p = s.pl[G.me]; $('sk').style.setProperty('--f', (1 - p.cd / p.c.cd) * 100 + '%'); $('sk').classList.toggle('on', p.cd <= 0 && p.alive); }
+  if ($('setup').hidden && $('rank').hidden && $('join').hidden) draw(G.sim, G.me, dt, !G.playing && !$('home').hidden);
+}
+const loop = t => { tick(t); requestAnimationFrame(loop); };
+// Im Hintergrund hält der Browser die Animation an. Der Gastgeber rechnet dann per Timer weiter, soweit der Browser das zulässt.
+setInterval(() => { if (document.hidden && G.mode === 'host' && G.playing) tick(performance.now()); }, 50);
+// Lebenszeichen: Wer 8 Sekunden still ist, wird durch einen Bot ersetzt
+setInterval(() => { if (G.mode === 'guest' && G.up?.open) G.up.send({ m: 'ping' }); if (G.mode === 'host') for (const c of [...G.conns.values()]) if (Date.now() - c.seen > 8000) { c.gone(); c.close(); } }, 1000);
+home(); requestAnimationFrame(loop); document.fonts?.ready.then(() => V.key = '');
+if (Q.get('raum') && netOk) { show('join'); $('iCode').value = Q.get('raum').slice(0, 4); join(Q.get('raum')); }
