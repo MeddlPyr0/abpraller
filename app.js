@@ -74,7 +74,7 @@ $('bLocal').onclick = () => { G.mode = 'local'; G.n = 2; G.slots = [{ kind: 'tou
 $('bCustom').onclick = () => { G.mode = 'local'; G.n = G.q + 1; G.slots = [{ kind: 'touch' }]; render(); show('setup'); };
 $('bRank').onclick = showRank; $('bOnline').onclick = () => { $('netNote').hidden = netOk; $('bHost').disabled = $('bJoin').disabled = !netOk; show('join'); };
 $('bStart').onclick = start; $('bQuit').onclick = () => { if (G.mode === 'host') cast({ m: 'end' }); G.mode === 'local' ? home() : backToRoom(); };
-$('bSnd').onclick = () => { mute = !mute; $('bSnd').textContent = mute ? 'Ton an' : 'Ton aus'; };
+const sndBtn = i => { setVol(i); $('bSnd').textContent = VOL[i][0]; }; sndBtn(clamp(store.get('ton', 0) | 0, 0, 2)); $('bSnd').onclick = () => { sndBtn((vol + 1) % 3); store.set('ton', vol); };
 $('bFull').hidden = !document.documentElement.requestFullscreen; $('bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => msg('Vollbild geht hier nicht.'));
 $('bAgain').onclick = () => G.mode === 'local' ? start() : backToRoom();
 function backToRoom() { if (G.mode === 'guest' && !G.up) return home(); demo(); render(); show('setup'); }
@@ -146,7 +146,7 @@ function sticks() {
 }
 
 /* Online: direkte Verbindung über WebRTC, der Gastgeber rechnet */
-const Q = new URLSearchParams(location.search), PRE = 'abpraller-v5-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const Q = new URLSearchParams(location.search), PRE = 'abpraller-v6-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const netOk = !/claude/.test(location.hostname) && 'RTCPeerConnection' in window && typeof Peer !== 'undefined' && !window.claude;
 const peerOpt = Q.get('peer') ? { host: 'localhost', port: +Q.get('peer'), path: '/', secure: false } : {};
 const cast = o => { for (const c of G.conns.values()) if (c.open) c.send(o); };

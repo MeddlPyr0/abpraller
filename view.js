@@ -49,7 +49,7 @@ function fit(sim, me, menu) {
   sim.arena.sides.forEach((e, i) => { if (!sim.pl[i].alive) return; const q = g.createRadialGradient(e.mid.x, e.mid.y, 0, e.mid.x, e.mid.y, 430 * sim.size); q.addColorStop(0, COL[i] + '66'); q.addColorStop(1, COL[i] + '00'); g.fillStyle = q; g.fillRect(-1400, -1400, 2800, 2800); });
   g.fillStyle = '#06262b77'; for (let x = -1116; x <= 1116; x += 36) for (let y = -1116; y <= 1116; y += 36) { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); }
   g.strokeStyle = '#d9fff655'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 105, 0, 7); g.stroke();
-  for (let i = 0; i < sim.n; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / sim.n - Math.PI / sim.n; g.beginPath(); g.moveTo(105 * Math.cos(a), 105 * Math.sin(a)); g.lineTo(1400 * Math.cos(a), 1400 * Math.sin(a)); g.stroke(); }
+  for (const z of sim.areas()) if (z) { const a = z.lo; g.beginPath(); g.moveTo(105 * Math.cos(a), 105 * Math.sin(a)); g.lineTo(1400 * Math.cos(a), 1400 * Math.sin(a)); g.stroke(); }
   sim.arena.sides.forEach((e, i) => { if (!sim.pl[i].alive) return; g.strokeStyle = COL[i] + '99'; g.beginPath(); g.arc(e.mid.x, e.mid.y, sim.arena.goal + 45, 0, 7); g.stroke(); });
   g.restore();
 }
@@ -125,17 +125,32 @@ function draw(sim, me, dt, menu) {
   V.pop = V.pop.filter(p => { p.l -= dt; if (p.l <= 0) return false; g.globalAlpha = Math.min(1, p.l * 2); const up = { x: -Math.sin(V.rot), y: -Math.cos(V.rot) }, h = 130 + (1.4 - p.l) * 60; if (!menu) text(g, p.s, up.x * h, up.y * h, 80 * sim.size, '#ffd93b'); g.globalAlpha = 1; return true; });
   if (sim.phase === 'count' && !menu) text(g, String(Math.max(1, Math.ceil(sim.count))), 0, 0, 230, '#ffffff');
 }
-let AC = null, mute = false, lastS = {};
-function audio() { try { AC = AC || new (window.AudioContext || webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch { } }
+// Ton: tiefe, kurze Klänge. Alles läuft durch einen Filter, der die Höhen wegnimmt.
+const VOL = [['Ton: normal', .55], ['Ton: leise', .22], ['Ton: aus', 0]];
+let AC = null, OUT = null, NOISE = null, vol = 0, lastS = {};
+function setVol(i) { vol = i; if (OUT) OUT.gain.value = VOL[i][1]; }
+function audio() {
+  try {
+    if (!AC) {
+      AC = new (window.AudioContext || webkitAudioContext)(); OUT = AC.createGain(); const f = AC.createBiquadFilter(), c = AC.createDynamicsCompressor(); f.type = 'lowpass'; f.frequency.value = 1500; f.Q.value = .4;
+      OUT.connect(f).connect(c).connect(AC.destination); setVol(vol);
+      NOISE = AC.createBuffer(1, AC.sampleRate * .5, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (AC.state === 'suspended') AC.resume();
+  } catch { }
+}
 function snd(k, v) {
-  if (!AC || mute || !G.playing) return; const t = AC.currentTime; if (t - (lastS[k] || 0) < .03) return; lastS[k] = t; v = Math.min(1, Math.max(.05, v));
-  const tone = (type, f0, f1, len, vol, at = 0) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len); g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(.0001, t + at + len); o.connect(g).connect(AC.destination); o.start(t + at); o.stop(t + at + len); };
-  if (k === 'hit') { tone('triangle', 900 + v * 500, 260, .09, v * .5); tone('square', 2400, 900, .02, v * .12); }
-  if (k === 'wall') tone('triangle', 520, 170, .07, v * .4);
-  if (k === 'goal') { tone('sawtooth', 220, 70, .5, .22); [392, 523, 659].forEach((f, i) => tone('square', f, f, .16, .08, .1 + i * .1)); }
-  if (k === 'warn') [0, 1, 2].forEach(i => tone('square', 660, 660, .1, .1, i));
-  if (k === 'event') [440, 660, 880].forEach((f, i) => tone('square', f, f * 1.02, .12, .1, i * .07));
-  if (k === 'fire') { tone('sawtooth', 1400, 90, .45, .3); tone('square', 160, 40, .3, .25); }
-  if (k === 'skill') tone('sine', 300, 1300, .25, .25);
-  if (k === 'serve') tone('sine', 700, 500, .12, .12);
+  if (!AC || !VOL[vol][1] || !G.playing) return; const t = AC.currentTime; if (t - (lastS[k] || -1) < .05) return; lastS[k] = t; v = Math.min(1, Math.max(.05, v));
+  const env = (g, at, len, a, peak) => { g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(Math.max(.0002, peak), at + a); g.gain.exponentialRampToValueAtTime(.0001, at + len); };
+  const tone = (f0, f1, len, peak, at = 0, a = .003) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len); env(g, t + at, len, a, peak); o.connect(g).connect(OUT); o.start(t + at); o.stop(t + at + len + .02); };
+  const puff = (freq, len, peak, at = 0) => { const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = NOISE; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; env(g, t + at, len, .002, peak); s.connect(f).connect(g).connect(OUT); s.start(t + at, Math.random() * .2, len + .02); };
+  const r = .94 + Math.random() * .12;                                                            // jeder Schlag klingt etwas anders
+  if (k === 'hit') { tone((230 + v * 70) * r, 110, .09, .15 + v * .45); puff(900 * r, .035, v * .5); }
+  if (k === 'wall') { tone(150 * r, 80, .08, v * .45); puff(480 * r, .04, v * .35); }
+  if (k === 'goal') { tone(110, 45, .45, .7); puff(260, .3, .5); [196, 247, 294].forEach((f, i) => tone(f, f, .5, .13, .12 + i * .09, .03)); }
+  if (k === 'fire') { tone(160, 38, .5, .9); puff(420, .45, .8); }
+  if (k === 'skill') tone(150, 300, .28, .22, 0, .05);
+  if (k === 'serve') tone(180, 140, .1, .15);
+  if (k === 'warn') [0, 1, 2].forEach(i => tone(220, 215, .12, .22, i, .01));
+  if (k === 'event') [165, 220, 330].forEach((f, i) => tone(f, f, .3, .18, i * .08, .015));
 }

@@ -90,7 +90,17 @@ class Sim {
   fx(id) { return !!this.evt && this.evt.w <= 0 && EVENTS[this.evt.i].id === id; }
   bumpers() { return this.fx('flipper') ? [0, 1, 2].map(i => ({ ...(a => ({ x: Math.cos(a) * 135 * this.size, y: Math.sin(a) * 135 * this.size }))(this.t * .7 + i * 2.094), r: 40 })) : []; }
   goalHalf(i) { const p = this.pl[i], ev = this.fx('offen') ? 1.6 : this.fx('dicht') ? .55 : 1; return Math.min(this.arena.sides[i].len / 2 - 30, ev * this.arena.goal * (1 + clamp((this.t - 75) / 200, 0, .4)) * (p.c.id === 'mauer' && p.act > 0 ? .5 : 1)); }
-  zoneOf(p) { let best = 0, bd = -1e9; for (let i = 0; i < this.n; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / this.n, d = dot(p, dir(a)); if (d > bd) { bd = d; best = i; } } return best; }
+  // Jeder hat gleich viel Fläche. Scheidet jemand aus, teilen sich die Nachbarn sein Feld, so bleibt jeder Puck erreichbar.
+  areas() {
+    const key = this.pl.map(p => +p.alive).join(''); if (key === this.zkey) return this.zcache; this.zkey = key;
+    const n = this.n, h = Math.PI / n, many = this.pl.filter(p => p.alive).length > 1;
+    return this.zcache = this.pl.map((p, i) => {
+      if (!p.alive) return null; let a = 0, b = 0;
+      if (many) { while (!this.pl[(i - a - 1 + n) % n].alive) a++; while (!this.pl[(i + b + 1) % n].alive) b++; }
+      const th = Math.PI / 2 + i * 2 * h, lo = th - h - a * h, hi = th + h + b * h; return { lo, hi, n: [dir(lo + Math.PI / 2), dir(hi - Math.PI / 2)] };
+    });
+  }
+  zoneOf(p) { const a = Math.atan2(p.y, p.x), Z = this.areas(), T = 2 * Math.PI; for (let i = 0; i < this.n; i++) if (Z[i] && ((a - Z[i].lo) % T + T) % T < Z[i].hi - Z[i].lo) return i; return this.pl.findIndex(p => p.alive); }
   addPuck(x, y, to) {
     const p = { id: ++this.pid, x, y, vx: 0, vy: 0, w: 0, a: 0, idle: 0, last: -1, r: PUCK_R, fire: 0, banks: 0 };
     if (to >= 0) { const s = this.arena.sides[to]; p.vx = -s.n.x * 190; p.vy = -s.n.y * 190; }
@@ -120,7 +130,6 @@ class Sim {
       q.bend = Math.max(0, (q.bend || 0) - dt * k);
       const v0 = Math.hypot(q.vx, q.vy), f = v0 > 0 ? Math.max(0, 1 - (PHY.slide / v0 + (PHY.air + PHY.air2 * v0) * (ice || q.fire > 0 ? 0 : this.pace.air)) * dt * k) : 1; q.vx *= f; q.vy *= f; q.w *= Math.exp(-.45 * dt * k);
       q.x += q.vx * dt * k; q.y += q.vy * dt * k; q.a += q.w * dt * k;
-      if (!this.pl[this.zoneOf(q)].alive) { q.vx -= q.x * dt * .7; q.vy -= q.y * dt * .7; }   // leere Zonen blasen den Puck zurück
       for (const p of this.pl) if (p.alive) this.hitMallet(q, p);
       if (this.walls(q)) continue;
       for (const p of this.pl) if (p.alive) {                                    // eingeklemmt: Schläger weicht zurück
@@ -187,7 +196,7 @@ class Sim {
   keepIn(p, r, i) {
     for (let k = 0; k < 3; k++) {
       for (const e of this.arena.edges) { const d = (p.x - e.mid.x) * e.n.x + (p.y - e.mid.y) * e.n.y; if (d < r) { p.x += e.n.x * (r - d); p.y += e.n.y * (r - d); } }
-      for (const z of this.arena.zones[i]) { const d = dot(p, z); if (d < r * .5) { p.x += z.x * (r * .5 - d); p.y += z.y * (r * .5 - d); } }
+      for (const z of this.areas()[i]?.n || []) { const d = dot(p, z); if (d < r * .5) { p.x += z.x * (r * .5 - d); p.y += z.y * (r * .5 - d); } }
     }
   }
   // Stoß gegen eine Fläche: Abprall plus Reibung, die Drall erzeugt
@@ -253,11 +262,25 @@ class Sim {
     const mine = this.zoneOf(q) === p.i, danger = vn < -700 && depth < 700 * this.size && Math.abs(side + vt * depth / -vn) < 200;
     if (danger && ['mauer', 'frost'].includes(p.c.id) && Math.random() < .5) this.ability(p.i);
     if (mine && vn > -650) {
-      const g = this.arena.sides[A.aim], ax = g.mid.x + g.t.x * A.off - q.x, ay = g.mid.y + g.t.y * A.off - q.y, l = Math.hypot(ax, ay) || 1, dx = ax / l, dy = ay / l;
-      const mx = q.x - p.x, my = q.y - p.y, ml = Math.hypot(mx, my) || 1, gap = p.r + q.r + 30, md = (p.x - s.mid.x) * s.n.x + (p.y - s.mid.y) * s.n.y;
-      if ((mx * dx + my * dy) / ml > .86) { p.tx = q.x + dx * 90; p.ty = q.y + dy * 90; if (!['mauer', 'frost'].includes(p.c.id) && Math.random() < .3) this.ability(p.i); }
-      else if (md > depth) { const k = dot({ x: p.x - s.mid.x, y: p.y - s.mid.y }, s.t) > side ? 1 : -1, w = side + k * (p.r + q.r + 40); p.tx = s.mid.x + s.t.x * w + s.n.x * (p.r + 5); p.ty = s.mid.y + s.t.y * w + s.n.y * (p.r + 5); }
-      else { p.tx = q.x + q.vx * .06 - dx * gap; p.ty = q.y + q.vy * .06 - dy * gap; }
+      const g = this.arena.sides[A.aim], want = Math.atan2(g.mid.y + g.t.y * A.off - q.y, g.mid.x + g.t.x * A.off - q.x), gap = p.r + q.r + 26, mx = q.x - p.x, my = q.y - p.y, ml = Math.hypot(mx, my) || 1;
+      A.hold = Math.hypot(q.vx, q.vy) < 400 ? (A.hold || 0) + L.react : 0;
+      const free = (x, y) => { const c = { x, y }; this.keepIn(c, p.r, p.i); return Math.hypot(c.x - x, c.y - y) < 24; };
+      // Schussrichtung suchen, bei der hinter dem Puck Platz ist und vor ihm keine Bande
+      let d = null;
+      for (let k = 0; k < 21 && !d; k++) {
+        const c = dir(want + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .3);
+        if (dot(c, s.n) < -.25 && Math.abs(side) < this.arena.goal * 1.6) continue;
+        if (free(q.x - c.x * gap, q.y - c.y * gap) && this.arena.edges.every(e => (q.x + c.x * 90 - e.mid.x) * e.n.x + (q.y + c.y * 90 - e.mid.y) * e.n.y > q.r * .8)) d = c;
+      }
+      const skill = !['mauer', 'frost'].includes(p.c.id);
+      if (!d || A.hold > 2) {          // eingeklemmt in der Ecke: draufhauen, zurückziehen, wieder draufhauen
+        const hit = (this.t * 1.3 + p.i * .3) % 1 < .5, l = Math.hypot(q.x, q.y) || 1, w = hit ? 0 : 190;
+        p.tx = q.x - q.x / l * w + (hit ? 0 : A.nx); p.ty = q.y - q.y / l * w + (hit ? 0 : A.ny); if (A.hold > 4) A.hold = 0;
+      } else if ((mx * d.x + my * d.y) / ml > .9) { p.tx = q.x + d.x * 90; p.ty = q.y + d.y * 90; if (skill && Math.random() < .3) this.ability(p.i); }
+      else if ((mx * d.x + my * d.y) / ml < .35) {   // steht davor: außen herum
+        let k = -mx * -d.y + -my * d.x > 0 ? 1 : -1; const at = k => ({ x: q.x - d.y * k * gap * 1.15 - d.x * 20, y: q.y + d.x * k * gap * 1.15 - d.y * 20 });
+        if (!free(at(k).x, at(k).y) && free(at(-k).x, at(-k).y)) k = -k; p.tx = at(k).x; p.ty = at(k).y;
+      } else { p.tx = q.x + q.vx * .06 - d.x * gap; p.ty = q.y + q.vy * .06 - d.y * gap; }
     } else {
       const D = 135; let w = side * .35;
       if (vn < -60 && depth > D) w = side + vt * (depth - D) / -vn;
