@@ -6,9 +6,10 @@ const prof = Object.assign({ name: 'Spieler', char: 0 }, store.get('prof', {}));
 const KINDS = { touch: 'Touch', wasd: 'WASD', arrow: 'Pfeile', pad0: 'Controller 1', pad1: 'Controller 2', pad2: 'Controller 3', pad3: 'Controller 4', bot: 'Bot', net: 'Online' };
 
 // Tisch-Einstellungen, bleiben gespeichert und gelten auch für den Schnellstart
-const OPT = store.get('tisch', {}); for (const [k, d, m] of [['size', 1, 2], ['extra', 0, 1], ['pace', 1, 2], ['lives', 5, 7], ['level', 1, 2]]) G[k] = clamp((OPT[k] ?? d) | 0, 0, m);
+const OPT = store.get('tisch', {}); for (const [k, d, m] of [['size', 1, 2], ['zwei', 1, 1], ['party', 0, 1], ['pace', 1, 2], ['lives', 5, 7], ['level', 1, 2]]) G[k] = clamp((OPT[k] ?? d) | 0, 0, m);
 if (![3, 5, 7].includes(G.lives)) G.lives = 5;
-const table = () => ({ size: G.size, extra: G.extra, pace: G.pace });
+const saveTable = () => store.set('tisch', { ...table(), lives: G.lives, level: G.level });
+const table = () => ({ size: G.size, zwei: G.zwei, party: G.party, pace: G.pace });
 
 /* Rang */
 const TIERS = [['Bronze', 0, '#d08a52'], ['Silber', 1000, '#cfdde0'], ['Gold', 1120, '#ffd93b'], ['Platin', 1260, '#7fe3d4'], ['Diamant', 1420, '#6fc3ff'], ['Champion', 1600, '#ff5c93']];
@@ -22,21 +23,27 @@ function rate(places, seats, me) {   // Elo, paarweise gegen jeden am Tisch
   r[k] = Math.max(0, Math.round(old + d / (seats.length - 1))); r.sp[k]++; store.set('rang', r); return { old, now: r[k] };
 }
 function showRank() {
+  const p = progress(), L = levelOf(p.xp);
+  $('lvl').innerHTML = `<div class="tier"><div><b>Level</b><div class="big">${L.l}</div><div class="bar"><b style="width:${L.have / L.need * 100}%;background:var(--hot)"></b></div></div><p style="flex:none">${L.have} von ${L.need} XP</p></div>`;
+  $('tasks').innerHTML = p.tasks.map(t => { const T = TASKS.find(x => x.id === t.id); return `<li><span></span><span style="white-space:normal">${T.t(T.n)}<br><small>${t.p >= T.n ? 'Geschafft' : t.p + ' von ' + T.n}</small></span><b>${T.xp} XP</b></li>`; }).join('');
+  $('looks').innerHTML = Object.entries(LOOKS).map(([k, o]) => `<div><div class="lab">${o.name}</div><div class="look">${o.list.map(([n, l], i) => `<button data-k="${k}" data-i="${i}" ${l > L.l ? 'disabled' : ''} aria-pressed="${p.look[k] === i}">${n}${l > L.l ? `<small>ab Level ${l}</small>` : ''}</button>`).join('')}</div></div>`).join('');
   const r = rating(); $('tiers').innerHTML = [['duell', '1 gegen 1'], ['gruppe', '3 bis 5 Spieler']].map(([k, t]) => { const T = tier(r[k]), nx = TIERS[TIERS.indexOf(T) + 1], from = T[1] || 800, pc = nx ? clamp((r[k] - from) / (nx[1] - from) * 100, 3, 100) : 100;
     return `<div class="tier"><div><b>${t}</b><div class="big" style="color:${T[2]}">${T[0]}</div><div class="bar"><b style="width:${pc}%;background:${T[2]}"></b></div></div><div style="flex:none;text-align:right"><div class="big">${r[k]}</div><p>${r.sp[k]} ${r.sp[k] === 1 ? 'Spiel' : 'Spiele'}</p></div></div>`; }).join('');
   show('rank');
 }
 
 /* Bildschirme */
+$('looks').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const p = progress(); p.look[b.dataset.k] = +b.dataset.i; store.set('weg', p); showRank(); hello(); };
 G.q = clamp(store.get('gegner', 4) | 0, 1, 4);
-function quick() { $('segQ').innerHTML = [1, 2, 3, 4].map(v => `<button data-v="${v}" aria-pressed="${G.q === v}">${v}</button>`).join(''); }
+function quick() { const L = levelOf(progress().xp); $('bRank').textContent = `Level ${L.l} und Rang`; $('segM').innerHTML = ['Standard', 'Party'].map((n, i) => `<button data-v="${i}" aria-pressed="${G.party === i}">${n}</button>`).join(''); $('segQ').innerHTML = [1, 2, 3, 4].map(v => `<button data-v="${v}" aria-pressed="${G.q === v}">${v}</button>`).join(''); }
+$('segM').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.party = +b.dataset.v; saveTable(); quick(); };
 $('segQ').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.q = +b.dataset.v; store.set('gegner', G.q); quick(); demo(); }; quick();
 let mt; const msg = s => { $('msg').textContent = s; $('msg').hidden = false; clearTimeout(mt); mt = setTimeout(() => $('msg').hidden = true, 3500); };
 function show(id) { for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id; $('hud').hidden = !!id; cv.style.cursor = id ? '' : 'none'; if (id) $('sk').hidden = true; }
-function home() { leave(); demo(); show('home'); }
-function demo() { V.flash = []; G.playing = false; G.me = 0; G.sim = new Sim([0, 1, 2, 3, 4].slice(0, G.q + 1).map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true, size: 1 }); }
+function home() { leave(); demo(); quick(); show('home'); }
+function demo() { V.flash = []; V.pop = []; V.waves = []; V.later = []; G.playing = false; G.me = 0; G.sim = new Sim([0, 1, 2, 3, 4].slice(0, G.q + 1).map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true, size: 1 }); }
 function leave() { if (G.peer) { G.peer.destroy(); G.peer = null; } G.conns.clear(); G.up = null; G.mode = 'local'; }
-const seg = (id, vals, key, names) => { $(id).innerHTML = vals.map((v, i) => `<button data-v="${v}" aria-pressed="${G[key] === v}">${names ? names[i] : v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) { G[key] = +b.dataset.v; store.set('tisch', { ...table(), lives: G.lives, level: G.level }); render(); } }; };
+const seg = (id, vals, key, names) => { $(id).innerHTML = vals.map((v, i) => `<button data-v="${v}" aria-pressed="${G[key] === v}">${names ? names[i] : v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) { G[key] = +b.dataset.v; saveTable(); render(); } }; };
 function fixSlots() {
   while (G.slots.length < G.n) G.slots.push({ kind: G.mode === 'host' ? 'net' : 'bot', char: G.slots.length % 5 });
   for (const s of G.slots.splice(G.n)) if (s.conn) { const f = G.slots.find(x => !x.conn && x.kind === 'net') || G.slots.find(x => x.kind === 'bot'); if (f) Object.assign(f, s); else { s.conn.send({ m: 'full' }); G.conns.delete(s.conn.peer); } }
@@ -44,15 +51,15 @@ function fixSlots() {
 }
 function render() {
   const guest = G.mode === 'guest';
-  $('pick').innerHTML = CHARS.map((c, i) => `<button data-c="${i}" aria-pressed="${prof.char === i}"><canvas width="104" height="104"></canvas>${c.name}</button>`).join('');
-  $('pick').querySelectorAll('canvas').forEach((k, i) => drawMallet(k.getContext('2d'), 50, 48, 40, COL[guest ? Math.max(0, G.me) : 0], i));
+  $('pick').innerHTML = CHARS.map((c, i) => `<button data-c="${i}" aria-pressed="${prof.char === i}"><canvas width="104" height="104"></canvas>${c.name}<small>Stufe ${mastery(progress().ch[i])}</small></button>`).join('');
+  $('pick').querySelectorAll('canvas').forEach((k, i) => drawMallet(k.getContext('2d'), 50, 48, 40, COL[guest ? Math.max(0, G.me) : 0], i, false, progress().look.m));
   const c = CHARS[prof.char]; $('cText').textContent = `${c.skill}: ${c.text}`;
   $('stat').innerHTML = [['Schwung', c.speed], ['Schlagkraft', c.power], ['Größe', c.size]].map(([n, v]) => `<span>${n}</span><i><b style="width:${v * 20}%"></b></i>`).join('');
   $('hostOnly').hidden = guest; $('hostOnly').style.display = guest ? 'none' : 'grid'; $('guestOnly').hidden = !guest; $('room').hidden = G.mode !== 'host';
   $('sTitle').textContent = G.mode === 'local' ? 'Spiel einrichten' : 'Online-Raum';
   $('help').textContent = 'Steuerung: Finger oder Maus bewegen, der Schläger klebt daran. Spezialfähigkeit mit Doppeltipp, Rechtsklick, Leertaste oder dem runden Knopf. Tasten: WASD mit Leertaste, Pfeile mit Enter. Controller: Stick und Knopf A.';
   if (guest) return;
-  fixSlots(); seg('segN', [2, 3, 4, 5], 'n'); seg('segL', [3, 5, 7], 'lives'); seg('segT', [0, 1, 2], 'size', ['Klein', 'Groß', 'Riesig']); seg('segE', [0, 1], 'extra', ['Aus', 'Ab und zu']); seg('segP', [0, 1, 2], 'pace', ['Ruhig', 'Normal', 'Schnell']); seg('segB', [0, 1, 2], 'level', ['Leicht', 'Mittel', 'Schwer']);
+  fixSlots(); seg('segN', [2, 3, 4, 5], 'n'); seg('segL', [3, 5, 7], 'lives'); seg('segT', [0, 1, 2], 'size', ['Klein', 'Groß', 'Riesig']); seg('segG', [0, 1], 'party', ['Standard', 'Party']); $('party').hidden = !G.party; $('zwei').hidden = !!G.party; seg('segE', [0, 1], 'zwei', ['Aus', 'Mit Ansage']); seg('segP', [0, 1, 2], 'pace', ['Ruhig', 'Normal', 'Schnell']); seg('segB', [0, 1, 2], 'level', ['Leicht', 'Mittel', 'Schwer']);
   $('slots').innerHTML = G.slots.map((s, i) => { const ks = Object.keys(KINDS).filter(k => (k !== 'net' || G.mode === 'host') && (i || !['net', 'bot'].includes(k)));
     return `<div class="slot"><canvas width="104" height="104"></canvas>${s.conn ? `<b>${esc(s.name)}</b><span>ist da</span>` : `<select id="kind${i}" data-k="${i}" aria-label="Steuerung Platz ${i + 1}">${ks.map(k => `<option value="${k}" ${k === s.kind ? 'selected' : ''}>${k === 'net' ? 'Online frei' : KINDS[k]}</option>`).join('')}</select>${i ? `<select id="char${i}" data-ch="${i}" aria-label="Charakter Platz ${i + 1}">${CHARS.map((c, j) => `<option value="${j}" ${j === s.char ? 'selected' : ''}>${c.name}</option>`).join('')}</select>` : `<b style="overflow:hidden;text-overflow:ellipsis">${esc(prof.name)}</b>`}`}</div>`; }).join('');
   $('slots').querySelectorAll('canvas').forEach((k, i) => drawMallet(k.getContext('2d'), 50, 48, 40, COL[i], G.slots[i].char));
@@ -77,15 +84,16 @@ const localKinds = k => k !== 'bot' && k !== 'net';
 function start() {
   audio(); fixSlots(); let guests = 0;
   const seats = G.slots.map((s, i) => { const bot = s.kind === 'bot' || (s.kind === 'net' && !s.conn); if (localKinds(s.kind)) guests++;
-    return { name: i === 0 ? prof.name : s.conn ? s.name : bot ? 'Bot ' + CHARS[s.char].name : 'Spieler ' + (i + 1), char: s.char, bot, elo: s.conn ? s.elo[ladder(G.n)] : bot ? LEVELS[G.level].elo : rating()[ladder(G.n)] }; });
-  G.seats = seats; G.solo = guests === 1; G.rated = guests === 1; begin(seats, G.lives, 0, false, table());
+    return { look: i === 0 ? progress().look : s.conn ? s.look : { m: 0, t: 0, g: 0 }, name: i === 0 ? prof.name : s.conn ? s.name : bot ? 'Bot ' + CHARS[s.char].name : 'Spieler ' + (i + 1), char: s.char, bot, elo: s.conn ? s.elo[ladder(G.n)] : bot ? LEVELS[G.level].elo : rating()[ladder(G.n)] }; });
+  G.seats = seats; G.solo = guests === 1; G.rated = guests === 1 && !G.party; begin(seats, G.lives, 0, false, table());
   for (const s of G.slots) if (s.conn) s.conn.send({ m: 'start', seats, lives: G.lives, o: table(), you: G.slots.indexOf(s) });
 }
 function begin(seats, lives, me, remote, o = {}) {
-  o = { size: clamp((o.size ?? 1) | 0, 0, 2), extra: o.extra ? 1 : 0, pace: clamp((o.pace ?? 1) | 0, 0, 2) };
-  G.me = me; G.seats = seats; G.sim = new Sim(seats.map(s => ({ name: s.name, char: s.char, bot: s.bot ? (remote ? 0 : G.level) : null })), lives, remote ? { ...o, remote: true, me } : o);
+  o = { size: clamp((o.size ?? 1) | 0, 0, 2), extra: (o.extra ?? o.zwei) ? 1 : 0, party: o.party ? 1 : 0, pace: clamp((o.pace ?? 1) | 0, 0, 2) };
+  if (remote) G.rated = !o.party; G.party_ = o.party; G.stat = { goals: 0, banks: 0, skills: 0, against: 0 };
+  G.me = me; G.seats = seats; G.sim = new Sim(seats.map(s => ({ name: s.name, char: s.char, look: okLook(s.look), bot: s.bot ? (remote ? 0 : G.level) : null })), lives, remote ? { ...o, remote: true, me } : o);
   G.sim.pl.forEach((p, i) => p.direct = remote ? i === me : G.slots[i].kind === 'touch' || !!G.slots[i].conn);
-  G.playing = true; G.acc = 0; G.slow = 0; G.ended = false; ptr.clear(); V.parts = []; V.flash = []; show(null);
+  G.playing = true; G.acc = 0; G.slow = 0; G.ended = false; ptr.clear(); V.parts = []; V.flash = []; V.pop = []; V.waves = []; V.later = []; show(null);
   $('sk').hidden = !G.solo; $('sk').firstChild.textContent = CHARS[seats[me].char].skill;
 }
 function finish() {
@@ -95,7 +103,9 @@ function finish() {
     $('oTitle').textContent = G.solo ? (pos === 1 ? 'Gewonnen!' : `Platz ${pos} von ${pl.length}`) : `${seats[w].name} gewinnt!`;
     $('oList').innerHTML = pl.map((i, k) => `<li><span>${k + 1}.</span><span>${esc(seats[i].name)}</span><i class="dot" style="background:${COL[i]}"></i></li>`).join('');
     if (G.rated) { const r = rate(pl, seats, G.me), d = r.now - r.old, a = tier(r.old), b = tier(r.now); $('oRank').textContent = `Rang: ${b[0]}, ${r.now} Punkte (${d >= 0 ? '+' : ''}${d})` + (b[1] > a[1] ? '. Aufgestiegen!' : ''); }
-    else $('oRank').textContent = 'Freundschaftsspiel, zählt nicht für den Rang.';
+    else $('oRank').textContent = G.party_ ? 'Party zählt nicht für den Rang, XP gibt es trotzdem.' : 'Freundschaftsspiel, zählt nicht für den Rang.';
+    const bots = seats.some(x => x.bot), g = earn({ ...G.stat, beaten: pl.length - pos, win: pos === 1, survived: s.pl[G.me].alive, hard: bots && G.mode === 'local' ? [.7, 1, 1.4][G.level] : 1.2, hardBots: bots && G.mode === 'local' && G.level === 2, online: G.mode !== 'local', party: G.party_, n: pl.length, char: seats[G.me].char });
+    $('oXp').innerHTML = `<div class="tier"><div><b>Level ${g.after.l}${g.up ? ' erreicht!' : ''}</b><div class="bar"><b style="width:${g.after.have / g.after.need * 100}%;background:var(--hot)"></b></div></div><div class="big" style="flex:none">+${g.sum}</div></div>` + g.lines.map(([t, v]) => `<div class="xp"><span>${t}</span><b>+${v}</b></div>`).join('') + (g.fresh.length ? `<p style="color:var(--ink)">Neu freigeschaltet: ${g.fresh.join(', ')}. Auswählen unter „Level und Rang“.</p>` : '');
     $('bAgain').textContent = G.mode === 'local' ? 'Nochmal' : 'Zurück in den Raum'; G.playing = false; show('over');
   }, 1300);
 }
@@ -136,13 +146,13 @@ function sticks() {
 }
 
 /* Online: direkte Verbindung über WebRTC, der Gastgeber rechnet */
-const Q = new URLSearchParams(location.search), PRE = 'abpraller-v4-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const Q = new URLSearchParams(location.search), PRE = 'abpraller-v5-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const netOk = !/claude/.test(location.hostname) && 'RTCPeerConnection' in window && typeof Peer !== 'undefined' && !window.claude;
 const peerOpt = Q.get('peer') ? { host: 'localhost', port: +Q.get('peer'), path: '/', secure: false } : {};
 const cast = o => { for (const c of G.conns.values()) if (c.open) c.send(o); };
 const okName = s => String(s ?? 'Gast').trim().slice(0, 12) || 'Gast', okChar = v => clamp(v | 0, 0, 4), num = (v, d) => Number.isFinite(v) ? v : d;
 function lobby() { if (G.mode === 'host') for (const c of G.conns.values()) if (c.open) c.send({ m: 'lobby', you: G.slots.findIndex(s => s.conn === c), list: G.slots.map(s => s.conn || s.kind === 'touch' ? s.name || 'Spieler' : s.kind === 'net' ? 'Frei' : KINDS[s.kind]) }); }
-function hello() { if (G.mode === 'guest' && G.up?.open) G.up.send({ m: 'hi', name: prof.name, char: prof.char, elo: rating() }); }
+function hello() { if (G.mode === 'guest' && G.up?.open) G.up.send({ m: 'hi', name: prof.name, char: prof.char, look: progress().look, elo: rating() }); }
 const perr = e => { const t = { 'peer-unavailable': 'Diesen Raum gibt es nicht.', network: 'Keine Verbindung zum Vermittlungsserver.', 'browser-incompatible': 'Dieser Browser kann kein Online-Spiel.' }[e.type] || 'Verbindung fehlgeschlagen.'; msg(t); $('bHost').disabled = $('bJoin').disabled = false; };
 $('bHost').onclick = () => host(3);
 function host(tries) {
@@ -156,7 +166,7 @@ function host(tries) {
       c.seen = Date.now(); if (!d || typeof d !== 'object') return; let i = G.slots.findIndex(s => s.conn === c);
       if (d.m === 'hi') {
         if (i < 0) { if (G.playing) { c.send({ m: 'busy' }); return; } i = G.slots.findIndex(s => s.kind === 'net' && !s.conn); if (i < 0) i = G.slots.findIndex(s => s.kind === 'bot'); if (i < 0) { c.send({ m: 'full' }); return; } G.conns.set(c.peer, c); G.slots[i].kind = 'net'; G.slots[i].conn = c; }
-        const s = G.slots[i]; s.name = okName(d.name); s.char = okChar(d.char); s.elo = { duell: clamp(num(d.elo?.duell, 950), 0, 3000), gruppe: clamp(num(d.elo?.gruppe, 950), 0, 3000) }; if (!G.playing) render();
+        const s = G.slots[i]; s.name = okName(d.name); s.char = okChar(d.char); s.look = okLook(d.look); s.elo = { duell: clamp(num(d.elo?.duell, 950), 0, 3000), gruppe: clamp(num(d.elo?.gruppe, 950), 0, 3000) }; if (!G.playing) render();
       } else if (i >= 0 && G.playing) { if (d.m === 'in' && Number.isFinite(d.x) && Number.isFinite(d.y)) { aim(i, d.x, d.y); G.sim.glide(i, .025); } if (d.m === 'sk') G.sim.ability(i); }
     });
   });
@@ -174,13 +184,14 @@ function join(code) {
       if (d.m === 'lobby') { G.me = d.you; $('gList').innerHTML = d.list.map((n, i) => `<li><i class="dot" style="background:${COL[i]}"></i><span>${esc(n)}${i === d.you ? ' (du)' : ''}</span></li>`).join(''); if (!G.playing) render(); }
       if (d.m === 'start') { G.seq = 0; begin(d.seats, d.lives, d.you, true, d.o); }
       if (d.m === 'end' && G.playing) { msg('Der Gastgeber hat beendet.'); backToRoom(); }
-      if (d.m === 's' && G.playing) { effects(G.sim, d.e); if (d.q > G.seq) { G.seq = d.q; G.sim.apply(d.s); } if (G.sim.phase === 'over' && !G.ended) finish(); }
+      if (d.m === 's' && G.playing) { effects(G.sim, d.e); count(d.e); if (d.q > G.seq) { G.seq = d.q; G.sim.apply(d.s); } if (G.sim.phase === 'over' && !G.ended) finish(); }
     });
   });
 }
 $('bLink').onclick = () => { const u = location.origin + location.pathname + '?raum=' + G.code; navigator.clipboard.writeText(u).then(() => msg('Link kopiert.'), () => msg(u)); };
 
 /* Hauptschleife */
+function count(ev) { const S = G.stat; for (const e of ev) { if (e[0] === 'goal') { if (e[3] === G.me) S.against++; else if (e[4] === G.me) { S.goals++; if (e[5]) S.banks++; } } if (e[0] === 'skill' && e[3] === G.me) S.skills++; } }
 let last = performance.now(), netT = 0, seq = 0, evq = [];
 function tick(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now; const s = G.sim;
@@ -192,16 +203,17 @@ function tick(now) {
   if (G.mode === 'guest' && G.playing) effects(s, ev.filter(e => e[0] === 'hit' && e[4] === G.me)); else if (G.playing) effects(s, ev);
   if (G.playing && G.mode !== 'guest') {
     if (ev.some(e => e[0] === 'out') && !calm) G.slow = .9;
-    if (ev.some(e => e[0] === 'extra')) msg('Zweiter Puck!');
     if (s.phase === 'over' && !G.ended) finish();
   }
+  if (G.playing && G.mode !== 'guest') count(ev);
+  const E = G.playing && s.evt; $('evt').hidden = !E; if (E) { const D = EVENTS[E.i]; $('evt').firstChild.textContent = D.name; $('evt').children[1].textContent = D.text; $('evt').style.setProperty('--w', (E.w > 0 ? 100 : E.t / D.dur * 100) + '%'); }
   netT += dt; if (G.playing) evq.push(...ev);
   if (netT > 1 / 30 && G.playing) { netT = 0;
     if (G.mode === 'host') { const st = s.pack(), r = Math.round; for (const o of G.slots) if (o.conn?.open) { const i = G.slots.indexOf(o); o.conn.send({ m: 's', q: ++seq, s: st, e: evq.filter(e => !(e[0] === 'hit' && e[4] === i)).map(e => e.map(v => typeof v === 'number' ? r(v) : v)) }); } }
     evq = []; }
   if (G.mode === 'guest' && G.playing && G.up?.open) { const p = s.pl[G.me]; G.up.send({ m: 'in', x: p.tx, y: p.ty }); }
   if (s.phase === 'over' && !G.playing && $('over').hidden) demo();
-  if (!$('sk').hidden) { const p = s.pl[G.me]; $('sk').style.setProperty('--f', (1 - p.cd / p.c.cd) * 100 + '%'); $('sk').classList.toggle('on', p.cd <= 0 && p.alive); }
+  if (!$('sk').hidden) { const p = s.pl[G.me]; $('sk').style.setProperty('--f', (1 - p.cd / p.c.cd) * 100 + '%'); $('sk').classList.toggle('on', (p.cd <= 0 || p.act > 0) && p.alive); const lab = p.act > 0 && (p.char === 1 || p.char === 2) ? 'Triff den Puck!' : p.c.skill; if ($('sk').firstChild.textContent !== lab) $('sk').firstChild.textContent = lab; }
   if ($('setup').hidden && $('rank').hidden && $('join').hidden) draw(G.sim, G.me, dt, !G.playing && !$('home').hidden);
 }
 const loop = t => { requestAnimationFrame(loop); tick(t); };

@@ -36,14 +36,19 @@ select,input{border:1px solid var(--line);width:100%}
 ol{list-style:none;margin:0;padding:0}ol li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-weight:700}ol li span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis}
 .dot{width:16px;height:16px;border-radius:50%}.big{font:800 italic 40px/1 Exo}
 .tier{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:14px;padding:14px}.tier>div{flex:1}.bar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin-top:8px}.bar b{display:block;height:100%}
+small{font-size:13px;font-weight:500;opacity:.8}
+.look{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.look button{padding:6px 4px;font-size:15px}.look small{display:block}.look [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.xp{display:flex;justify-content:space-between;gap:12px;padding:4px 2px}.xp b{flex:none}#oXp{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}#oXp .tier{margin-bottom:6px}
+#evt{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:12px;max-width:min(280px,70vw);padding:8px 14px 12px;border-radius:12px;background:linear-gradient(90deg,var(--hot) var(--w),#0000 0) left bottom/100% 5px no-repeat,#0c3a40e6;pointer-events:none;display:grid;font-size:14px;line-height:1.25}#evt b{font-size:17px}
 </style></head><body>
 <canvas id="c"></canvas>
 <section id="home" class="scr"><div>
-  <h1>Abpraller</h1><p>Airhockey für 1 bis 5. Jeder hat ein Tor, wer keine Leben mehr hat, ist raus.</p>
+  <h1>Abpraller</h1>
+  <div class="seg" id="segM" aria-label="Modus"></div>
   <div><div class="lab">Gegner</div><div class="seg" id="segQ"></div></div>
   <button class="go" id="bQuick">Schnell gegen Bots</button>
   <div class="row"><button id="bLocal">An einem Gerät</button><button id="bOnline">Online</button></div>
-  <div class="row"><button id="bCustom">Anpassen</button><button id="bRank">Mein Rang</button></div>
+  <div class="row"><button id="bCustom">Anpassen</button><button id="bRank">Level und Rang</button></div>
 </div></section>
 <section id="join" class="scr" hidden><div>
   <div class="head"><h2>Online</h2><button data-home>Zurück</button></div>
@@ -61,8 +66,9 @@ ol{list-style:none;margin:0;padding:0}ol li{display:flex;gap:12px;align-items:ce
     <div><div class="lab">Spieler am Tisch</div><div class="seg" id="segN"></div></div>
     <div id="slots"></div>
     <div style="display:grid;gap:14px"><div><div class="lab">Leben</div><div class="seg" id="segL"></div></div><div><div class="lab">Bots</div><div class="seg" id="segB"></div></div></div>
+    <div><div class="lab">Modus</div><div class="seg" id="segG"></div><p id="party" style="margin-top:8px">Alle paar Sekunden ein Event mit Countdown: Zweiter Puck, Puck-Regen, Riesenpuck, Mini-Puck, Glatteis, Scheunentor, Mauseloch, Strudel, Flipper, Doppelschaden, Lebensklau, Dicke Schläger und Geisterpuck. Zählt nicht für den Rang.</p></div>
     <div><div class="lab">Tischgröße</div><div class="seg" id="segT"></div></div>
-    <div><div class="lab">Zweiter Puck</div><div class="seg" id="segE"></div></div>
+    <div id="zwei"><div class="lab">Zweiter Puck</div><div class="seg" id="segE"></div></div>
     <div><div class="lab">Puck-Tempo</div><div class="seg" id="segP"></div></div>
     <p>Diese Einstellungen und dein Charakter gelten auch für den Schnellstart.</p>
     <button class="go" id="bStart">Los</button>
@@ -71,14 +77,18 @@ ol{list-style:none;margin:0;padding:0}ol li{display:flex;gap:12px;align-items:ce
   <p id="help"></p>
 </div></section>
 <section id="rank" class="scr" hidden><div>
-  <div class="head"><h2>Mein Rang</h2><button data-home>Zurück</button></div><div id="tiers" style="display:grid;gap:12px"></div>
-  <p>Siege gegen Stärkere bringen mehr Punkte, Spiele gegen Bots nur wenige. Jeden Monat startet eine neue Saison, dann rutschen alle zur Hälfte zurück Richtung 1000. In der Testversion liegt dein Rang nur in diesem Browser.</p>
+  <div class="head"><h2>Level und Rang</h2><button data-home>Zurück</button></div><div id="lvl"></div>
+  <div><div class="lab">Aufgaben für heute</div><ol id="tasks"></ol></div>
+  <div id="looks" style="display:grid;gap:14px"></div>
+  <div class="lab" style="margin:8px 0 0">Rang</div><div id="tiers" style="display:grid;gap:12px"></div>
+  <p>Siege gegen Stärkere bringen mehr Punkte, Spiele gegen Bots nur wenige. Jeden Monat startet eine neue Saison, dann rutschen alle zur Hälfte zurück Richtung 1000. In der Testversion liegen Rang und Level nur in diesem Browser.</p>
 </div></section>
 <section id="over" class="scr" hidden><div>
   <h2 id="oTitle"></h2><ol id="oList"></ol><p id="oRank"></p>
-  <button class="go" id="bAgain">Nochmal</button><button data-home>Zum Menü</button>
+  <button class="go" id="bAgain">Nochmal</button><button data-home>Zum Menü</button><div id="oXp"></div>
 </div></section>
 <div id="hud" hidden><button id="bSnd">Ton aus</button><button id="bFull">Vollbild</button><button id="bQuit">Beenden</button></div>
+<div id="evt" hidden><b></b><span></span></div>
 <button id="sk" hidden><span></span></button><div id="msg" role="status" hidden></div>
-<script src="lib/peerjs.min.js"></script><script src="sim.js?v=4"></script><script src="view.js?v=4"></script><script src="app.js?v=4"></script>
+<script src="lib/peerjs.min.js"></script><script src="sim.js?v=5"></script><script src="progress.js?v=5"></script><script src="view.js?v=5"></script><script src="app.js?v=5"></script>
 </body></html>

@@ -10,7 +10,7 @@ const PHY = {
 };
 const CHARS = [
   { id: 'blitz', name: 'Blitz', speed: 5, power: 2, size: 2, skill: 'Turbo', text: 'Drei Sekunden lang bekommt der Puck fast doppelt so viel Schwung von dir.', cd: 10, dur: 3 },
-  { id: 'ramme', name: 'Ramme', speed: 2, power: 5, size: 2, skill: 'Volltreffer', text: 'Der nächste Schlag geht mit voller Wucht raus.', cd: 11, dur: 5 },
+  { id: 'ramme', name: 'Ramme', speed: 2, power: 5, size: 2, skill: 'Volltreffer', text: 'Dein nächster Treffer macht den Puck zum Feuerball: viel schneller als jeder normale Schuss.', cd: 11, dur: 6 },
   { id: 'dreher', name: 'Dreher', speed: 3, power: 3, size: 3, skill: 'Kurvenschuss', text: 'Der nächste Schlag fliegt in einer starken Kurve.', cd: 9, dur: 5 },
   { id: 'frost', name: 'Frost', speed: 3, power: 2, size: 4, skill: 'Einfrieren', text: 'Bremst alle Pucks für anderthalb Sekunden.', cd: 13, dur: 1.5 },
   { id: 'mauer', name: 'Mauer', speed: 2, power: 2, size: 5, skill: 'Enges Tor', text: 'Dein Tor ist vier Sekunden nur halb so breit.', cd: 14, dur: 4 }
@@ -24,6 +24,23 @@ const dot = (a, b) => a.x * b.x + a.y * b.y;
 const dir = a => ({ x: Math.cos(a), y: Math.sin(a) });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// Events: erst Ansage mit Countdown, dann dur Sekunden aktiv. Standard kennt nur das erste, Party alle.
+const EVENTS = [
+  { id: 'zwei', name: 'Zweiter Puck', text: 'Noch ein Puck kommt dazu', dur: 2.5 },
+  { id: 'regen', name: 'Puck-Regen', text: 'Drei Pucks auf einmal', dur: 3 },
+  { id: 'riese', name: 'Riesenpuck', text: 'Der Puck wird fast doppelt so groß', dur: 12 },
+  { id: 'mini', name: 'Mini-Puck', text: 'Klein und schwer zu treffen', dur: 12 },
+  { id: 'eis', name: 'Glatteis', text: 'Nichts bremst mehr', dur: 11 },
+  { id: 'offen', name: 'Scheunentor', text: 'Alle Tore sind riesig', dur: 9 },
+  { id: 'dicht', name: 'Mauseloch', text: 'Alle Tore sind winzig', dur: 9 },
+  { id: 'strudel', name: 'Strudel', text: 'Der Tisch dreht den Puck im Kreis', dur: 10 },
+  { id: 'flipper', name: 'Flipper', text: 'Kreisende Bumper in der Mitte', dur: 14 },
+  { id: 'doppelt', name: 'Doppelschaden', text: 'Jedes Tor kostet zwei Leben', dur: 11 },
+  { id: 'klau', name: 'Lebensklau', text: 'Wer trifft, bekommt ein Leben dazu', dur: 12 },
+  { id: 'gross', name: 'Dicke Schläger', text: 'Alle Schläger wachsen', dur: 11 },
+  { id: 'geist', name: 'Geisterpuck', text: 'Der Puck verschwindet immer wieder', dur: 10 }
+];
+const WARN = 3;
 const SIZES = [1, 1.28, 1.55], PACE = [{ hit: .55, air: 2 }, { hit: .8, air: 1 }, { hit: .95, air: .45 }];
 function makeArena(n, f = 1) {   // f: Tischgröße, Puck und Schläger bleiben gleich groß
   const R = { 3: 680, 4: 640, 5: 620 }[n], cut = { 2: 80, 3: 120, 4: 85, 5: 60 }[n];
@@ -61,19 +78,21 @@ class Sim {
   // players: [{name, char, bot: null|0|1|2}]
   constructor(players, lives = 5, opts = {}) {
     this.n = players.length; this.size = SIZES[opts.size ?? 1]; this.pace = PACE[opts.pace ?? 1]; this.arena = makeArena(this.n, this.size); this.opts = opts; this.remote = !!opts.remote;
-    this.lives = lives; this.t = 0; this.phase = 'count'; this.count = opts.demo ? .1 : 3.2; this.ev = []; this.pucks = []; this.pid = 0; this.places = []; this.extra = 18; this.serve = [];
+    this.lives = lives; this.t = 0; this.phase = 'count'; this.count = opts.demo ? .1 : 3.2; this.ev = []; this.pucks = []; this.pid = 0; this.places = []; this.evt = null; this.next = opts.party ? 9 : 16; this.serve = [];
     this.pl = players.map((p, i) => {
       const c = CHARS[p.char], s = this.arena.sides[i], home = { x: s.mid.x + s.n.x * 150, y: s.mid.y + s.n.y * 150 };
       return { i, name: p.name, char: p.char, c, bot: p.bot ?? null, x: home.x, y: home.y, vx: 0, vy: 0, tx: home.x, ty: home.y, r: 45 + c.size * 3.5,
-        max: 1500 + c.speed * 170, pow: .94 + c.power * .06, lives, alive: true, cd: 4, act: 0, ai: { nx: 0, ny: 0, t: 0, aim: 0 } };
+        max: 1500 + c.speed * 170, pow: .94 + c.power * .06, lives, alive: true, cd: 4, act: 0, look: p.look || { m: 0, t: 0, g: 0 }, ai: { nx: 0, ny: 0, t: 0, aim: 0 } };
     });
     this.addPuck(0, 0, Math.floor(Math.random() * this.n));
   }
   // Ab 75 Sekunden wachsen die Tore langsam, damit keine Runde ewig dauert
-  goalHalf(i) { const p = this.pl[i]; return this.arena.goal * (1 + clamp((this.t - 75) / 200, 0, .4)) * (p.c.id === 'mauer' && p.act > 0 ? .5 : 1); }
+  fx(id) { return !!this.evt && this.evt.w <= 0 && EVENTS[this.evt.i].id === id; }
+  bumpers() { return this.fx('flipper') ? [0, 1, 2].map(i => ({ ...(a => ({ x: Math.cos(a) * 135 * this.size, y: Math.sin(a) * 135 * this.size }))(this.t * .7 + i * 2.094), r: 40 })) : []; }
+  goalHalf(i) { const p = this.pl[i], ev = this.fx('offen') ? 1.6 : this.fx('dicht') ? .55 : 1; return Math.min(this.arena.sides[i].len / 2 - 30, ev * this.arena.goal * (1 + clamp((this.t - 75) / 200, 0, .4)) * (p.c.id === 'mauer' && p.act > 0 ? .5 : 1)); }
   zoneOf(p) { let best = 0, bd = -1e9; for (let i = 0; i < this.n; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / this.n, d = dot(p, dir(a)); if (d > bd) { bd = d; best = i; } } return best; }
   addPuck(x, y, to) {
-    const p = { id: ++this.pid, x, y, vx: 0, vy: 0, w: 0, a: 0, idle: 0, last: -1 };
+    const p = { id: ++this.pid, x, y, vx: 0, vy: 0, w: 0, a: 0, idle: 0, last: -1, r: PUCK_R, fire: 0, banks: 0 };
     if (to >= 0) { const s = this.arena.sides[to]; p.vx = -s.n.x * 190; p.vy = -s.n.y * 190; }
     this.pucks.push(p); this.ev.push(['serve', x, y]);
   }
@@ -90,29 +109,34 @@ class Sim {
     for (const p of this.pl) if (p.alive) { if (p.bot !== null && live && !this.remote) this.think(p, dt); this.moveMallet(p, dt); }
     if (!live) return;
     const cold = this.pl.some(p => p.alive && p.c.id === 'frost' && p.act > 0), k = cold ? .22 : 1;
+    const ice = this.fx('eis'), size = PUCK_R * (this.fx('riese') ? 1.8 : this.fx('mini') ? .6 : 1), pegs = this.bumpers(), grow = this.fx('gross') ? 1.45 : 1;
+    for (const p of this.pl) { p.r0 = p.r0 || p.r; p.r += (p.r0 * grow - p.r) * Math.min(1, dt * 7); }
     for (const q of [...this.pucks]) {
+      q.r += (size - q.r) * Math.min(1, dt * 7); q.fire = Math.max(0, q.fire - dt * k);
+      if (this.fx('strudel')) { const l = Math.hypot(q.x, q.y) || 1; q.vx += (-q.y * 1000 - q.x * 260) / l * dt; q.vy += (q.x * 1000 - q.y * 260) / l * dt; }
+      for (const b of pegs) { const dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy) || 1; if (d < b.r + q.r) { q.x = b.x + dx / d * (b.r + q.r); q.y = b.y + dy / d * (b.r + q.r); const h = this.bounce(q, dx / d, dy / d, 0, 0, 1.15, .1); if (h > 0) { q.vx += dx / d * 260; q.vy += dy / d * 260; this.ev.push(['wall', b.x + dx / d * b.r, b.y + dy / d * b.r, h + 400]); } } }
       const a = q.w * (q.bend > 0 ? PHY.skillCurve : PHY.curve) * dt * k, c = Math.cos(a), s = Math.sin(a);          // Drall krümmt die Bahn
       [q.vx, q.vy] = [q.vx * c - q.vy * s, q.vx * s + q.vy * c];
       q.bend = Math.max(0, (q.bend || 0) - dt * k);
-      const v0 = Math.hypot(q.vx, q.vy), f = v0 > 0 ? Math.max(0, 1 - (PHY.slide / v0 + (PHY.air + PHY.air2 * v0) * this.pace.air) * dt * k) : 1; q.vx *= f; q.vy *= f; q.w *= Math.exp(-.45 * dt * k);
+      const v0 = Math.hypot(q.vx, q.vy), f = v0 > 0 ? Math.max(0, 1 - (PHY.slide / v0 + (PHY.air + PHY.air2 * v0) * (ice || q.fire > 0 ? 0 : this.pace.air)) * dt * k) : 1; q.vx *= f; q.vy *= f; q.w *= Math.exp(-.45 * dt * k);
       q.x += q.vx * dt * k; q.y += q.vy * dt * k; q.a += q.w * dt * k;
       if (!this.pl[this.zoneOf(q)].alive) { q.vx -= q.x * dt * .7; q.vy -= q.y * dt * .7; }   // leere Zonen blasen den Puck zurück
       for (const p of this.pl) if (p.alive) this.hitMallet(q, p);
       if (this.walls(q)) continue;
       for (const p of this.pl) if (p.alive) {                                    // eingeklemmt: Schläger weicht zurück
-        const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, o = p.r + PUCK_R - d;
+        const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, o = p.r + q.r - d;
         if (o > 0) { p.x += dx / d * o; p.y += dy / d * o; }
       }
-      const v = Math.hypot(q.vx, q.vy); if (v > VMAX) { q.vx *= VMAX / v; q.vy *= VMAX / v; }
+      const v = Math.hypot(q.vx, q.vy); const top = q.fire > 0 ? 4200 : ice ? 3300 : VMAX; if (v > top) { const c = Math.max(top / v, .97); q.vx *= c; q.vy *= c; }
       q.idle = v < 25 ? q.idle + dt : 0;
       if (q.idle > 5 && !this.remote) { const d = Math.hypot(q.x, q.y); if (d > 60) { q.vx = -q.x / d * 260; q.vy = -q.y / d * 260; } else { q.vx = 200 * Math.cos(this.t); q.vy = 200 * Math.sin(this.t); } q.idle = 0; }
     }
     for (let i = 0; i < this.pucks.length; i++) for (let j = i + 1; j < this.pucks.length; j++) {
-      const a = this.pucks[i], b = this.pucks[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, o = 2 * PUCK_R - d;
+      const a = this.pucks[i], b = this.pucks[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, o = a.r + b.r - d;
       if (o <= 0) continue;
       const x = dx / d, y = dy / d, v = (b.vx - a.vx) * x + (b.vy - a.vy) * y;
       a.x -= x * o / 2; a.y -= y * o / 2; b.x += x * o / 2; b.y += y * o / 2;
-      if (v < 0) { const m = v * .97; a.vx += m * x; a.vy += m * y; b.vx -= m * x; b.vy -= m * y; this.ev.push(['wall', a.x + x * PUCK_R, a.y + y * PUCK_R, -v]); }
+      if (v < 0) { const m = v * .97; a.vx += m * x; a.vy += m * y; b.vx -= m * x; b.vy -= m * y; this.ev.push(['wall', a.x + x * a.r, a.y + y * a.r, -v]); }
     }
   }
   rules(dt) {
@@ -124,10 +148,19 @@ class Sim {
       else { const a = this.pl.filter(x => x.alive); this.addPuck(0, 0, a[Math.floor(Math.random() * a.length)].i); }
       return false;
     });
-    if (this.opts.extra && this.pl.filter(p => p.alive).length > 1 && (this.extra -= dt) < 0) {
-      this.extra = 18;
-      if (this.pucks.length === 1 && !this.serve.length && Math.hypot(this.pucks[0].x, this.pucks[0].y) > 150) { const a = this.pl.filter(x => x.alive); this.addPuck(0, 0, a[Math.floor(Math.random() * a.length)].i); this.ev.push(['extra']); }
-    }
+    const E = this.evt;
+    if (!E) {
+      if (!this.opts.party && !this.opts.extra) return;
+      if ((this.next -= dt) < 0) {
+        let i = 0; if (this.opts.party) do i = Math.floor(Math.random() * EVENTS.length); while (i === this.lastEvt);
+        this.lastEvt = i; this.evt = { i, w: WARN, t: EVENTS[i].dur }; this.ev.push(['warn', i]);
+      }
+    } else if (E.w > 0) {
+      if ((E.w -= dt) <= 0) {
+        this.ev.push(['event', E.i]); const id = EVENTS[E.i].id, a = this.pl.filter(x => x.alive), off = Math.floor(Math.random() * a.length);
+        for (let k = 0; k < (id === 'zwei' ? 1 : id === 'regen' ? 3 : 0) && this.pucks.length < 4; k++) { const to = a[(off + k) % a.length].i, m = this.arena.sides[to].n; this.addPuck(-m.x * 70, -m.y * 70, to); }
+      }
+    } else if ((E.t -= dt) <= 0) { this.evt = null; this.next = this.opts.party ? 7 : 20; }
   }
   // Maus und Finger: Der Schläger ist nach T Sekunden exakt am Ziel, ohne Trägheit
   glide(i, T) { const p = this.pl[i], q = { x: p.tx, y: p.ty }; this.keepIn(q, p.r, i); p.gx = (q.x - p.x) / T; p.gy = (q.y - p.y) / T; p.gt = T; }
@@ -161,45 +194,46 @@ class Sim {
   bounce(q, nx, ny, sx, sy, e, mu) {
     const vn = (q.vx - sx) * nx + (q.vy - sy) * ny; if (vn >= 0) return 0;
     q.vx -= (1 + e) * vn * nx; q.vy -= (1 + e) * vn * ny;
-    const tx = ny, ty = -nx, slip = (q.vx - sx) * tx + (q.vy - sy) * ty + q.w * PUCK_R, j = clamp(slip / 3, mu * vn * (1 + e), -mu * vn * (1 + e));
-    q.vx -= j * tx; q.vy -= j * ty; q.w -= 2 * j / PUCK_R; return -vn;
+    const tx = ny, ty = -nx, slip = (q.vx - sx) * tx + (q.vy - sy) * ty + q.w * q.r, j = clamp(slip / 3, mu * vn * (1 + e), -mu * vn * (1 + e));
+    q.vx -= j * tx; q.vy -= j * ty; q.w -= 2 * j / q.r; return -vn;
   }
   hitMallet(q, p) {
-    const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, o = p.r + PUCK_R - d; if (o <= 0) return;
+    const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, o = p.r + q.r - d; if (o <= 0) return;
     const nx = dx / d, ny = dy / d; q.x += nx * o; q.y += ny * o;
     const bx = q.vx, by = q.vy, share = PHY.mass / (PHY.mass + 1);
     const h = this.bounce(q, nx, ny, p.sx || 0, p.sy || 0, (1 + this.pace.hit) * share - 1, PHY.malletMu); if (!h) return;
     if (!p.direct && !(this.remote && p.i !== this.opts.me)) { p.vx -= (q.vx - bx) / PHY.mass; p.vy -= (q.vy - by) / PHY.mass; }   // Rückstoß
-    const push = Math.max(0, (p.sx || 0) * nx + (p.sy || 0) * ny) * (p.pow - 1); q.vx += nx * push; q.vy += ny * push; q.last = p.i;
-    if (p.act > 0 && h > 200) {
-      if (p.c.id === 'ramme') { const v = Math.hypot(q.vx, q.vy) || 1; q.vx *= 2100 / v; q.vy *= 2100 / v; if (!this.remote) p.act = 0; }
+    const push = Math.max(0, (p.sx || 0) * nx + (p.sy || 0) * ny) * (p.pow - 1); q.vx += nx * push; q.vy += ny * push; q.last = p.i; q.banks = 0; q.fire = 0;
+    if (p.act > 0 && h > 80) {
+      if (p.c.id === 'ramme') { const v = Math.hypot(q.vx, q.vy) || 1; q.vx *= 4000 / v; q.vy *= 4000 / v; q.fire = 1.3; this.ev.push(['fire', q.x, q.y, p.i]); if (!this.remote) p.act = 0; }
       if (p.c.id === 'dreher') { const v = Math.hypot(q.vx, q.vy) || 1, g = Math.max(v, 1300); q.vx *= g / v; q.vy *= g / v; q.w = (q.w < 0 ? -1 : 1) * 105; q.bend = 1.6; if (!this.remote) p.act = 0; }
     }
     if (h > 40) this.ev.push(['hit', p.x + nx * p.r, p.y + ny * p.r, h, p.i]);
   }
   walls(q) {
     for (const e of this.arena.edges) {
-      const rx = q.x - e.mid.x, ry = q.y - e.mid.y, d = rx * e.n.x + ry * e.n.y; if (d >= PUCK_R) continue;
+      const rx = q.x - e.mid.x, ry = q.y - e.mid.y, d = rx * e.n.x + ry * e.n.y; if (d >= q.r) continue;
       const s = rx * e.t.x + ry * e.t.y;
       if (e.owner >= 0 && this.pl[e.owner].alive) {
         const g = this.goalHalf(e.owner);
         if (Math.abs(s) < g) {
-          if (d < -PUCK_R * .7) { if (!this.remote) this.goal(q, e.owner); return true; }
+          if (d < -q.r * .7) { if (!this.remote) this.goal(q, e.owner); return true; }
           for (const k of [-1, 1]) {
             const px = q.x - e.mid.x - e.t.x * g * k, py = q.y - e.mid.y - e.t.y * g * k, l = Math.hypot(px, py) || 1;
-            if (l < PUCK_R) { q.x += px / l * (PUCK_R - l); q.y += py / l * (PUCK_R - l); const h = this.bounce(q, px / l, py / l, 0, 0, .85, .1); if (h > 60) this.ev.push(['wall', q.x - px / l * PUCK_R, q.y - py / l * PUCK_R, h]); }
+            if (l < q.r) { q.x += px / l * (q.r - l); q.y += py / l * (q.r - l); const h = this.bounce(q, px / l, py / l, 0, 0, .85, .1); if (h > 60) this.ev.push(['wall', q.x - px / l * q.r, q.y - py / l * q.r, h]); }
           }
           continue;
         }
       }
-      q.x += e.n.x * (PUCK_R - d); q.y += e.n.y * (PUCK_R - d);
-      const h = this.bounce(q, e.n.x, e.n.y, 0, 0, Math.max(.7, PHY.wall + PHY.wallLoss * Math.min(0, q.vx * e.n.x + q.vy * e.n.y)), PHY.wallMu); if (h > 60) this.ev.push(['wall', q.x - e.n.x * PUCK_R, q.y - e.n.y * PUCK_R, h]);
+      q.x += e.n.x * (q.r - d); q.y += e.n.y * (q.r - d);
+      const h = this.bounce(q, e.n.x, e.n.y, 0, 0, Math.max(.7, PHY.wall + PHY.wallLoss * Math.min(0, q.vx * e.n.x + q.vy * e.n.y)), PHY.wallMu); if (h > 60) q.banks++; if (h > 60) this.ev.push(['wall', q.x - e.n.x * q.r, q.y - e.n.y * q.r, h]);
     }
     return false;
   }
   goal(q, i) {
-    const p = this.pl[i]; this.pucks = this.pucks.filter(x => x !== q); p.lives--;
-    this.ev.push(['goal', q.x, q.y, i, q.last]);
+    const p = this.pl[i]; this.pucks = this.pucks.filter(x => x !== q); p.lives = Math.max(0, p.lives - (this.fx('doppelt') ? 2 : 1));
+    const by = this.pl[q.last]; if (this.fx('klau') && by && by !== p && by.alive) by.lives = Math.min(this.lives, by.lives + 1);
+    this.ev.push(['goal', q.x, q.y, i, q.last, q.banks > 0 ? 1 : 0, q.fire > 0 ? 1 : 0]);
     if (p.lives <= 0) { p.alive = false; this.places.unshift(i); this.ev.push(['out', p.x, p.y, i]); }
     const left = this.pl.filter(x => x.alive);
     if (left.length === 1 || (!this.opts.demo && left.every(x => x.bot !== null))) {
@@ -220,9 +254,9 @@ class Sim {
     if (danger && ['mauer', 'frost'].includes(p.c.id) && Math.random() < .5) this.ability(p.i);
     if (mine && vn > -650) {
       const g = this.arena.sides[A.aim], ax = g.mid.x + g.t.x * A.off - q.x, ay = g.mid.y + g.t.y * A.off - q.y, l = Math.hypot(ax, ay) || 1, dx = ax / l, dy = ay / l;
-      const mx = q.x - p.x, my = q.y - p.y, ml = Math.hypot(mx, my) || 1, gap = p.r + PUCK_R + 30, md = (p.x - s.mid.x) * s.n.x + (p.y - s.mid.y) * s.n.y;
+      const mx = q.x - p.x, my = q.y - p.y, ml = Math.hypot(mx, my) || 1, gap = p.r + q.r + 30, md = (p.x - s.mid.x) * s.n.x + (p.y - s.mid.y) * s.n.y;
       if ((mx * dx + my * dy) / ml > .86) { p.tx = q.x + dx * 90; p.ty = q.y + dy * 90; if (!['mauer', 'frost'].includes(p.c.id) && Math.random() < .3) this.ability(p.i); }
-      else if (md > depth) { const k = dot({ x: p.x - s.mid.x, y: p.y - s.mid.y }, s.t) > side ? 1 : -1, w = side + k * (p.r + PUCK_R + 40); p.tx = s.mid.x + s.t.x * w + s.n.x * (p.r + 5); p.ty = s.mid.y + s.t.y * w + s.n.y * (p.r + 5); }
+      else if (md > depth) { const k = dot({ x: p.x - s.mid.x, y: p.y - s.mid.y }, s.t) > side ? 1 : -1, w = side + k * (p.r + q.r + 40); p.tx = s.mid.x + s.t.x * w + s.n.x * (p.r + 5); p.ty = s.mid.y + s.t.y * w + s.n.y * (p.r + 5); }
       else { p.tx = q.x + q.vx * .06 - dx * gap; p.ty = q.y + q.vy * .06 - dy * gap; }
     } else {
       const D = 135; let w = side * .35;
@@ -233,16 +267,16 @@ class Sim {
   }
   pack() {
     const r = v => Math.round(v * 10) / 10;
-    return { t: r(this.t), ph: this.phase, c: r(this.count), pc: this.places, k: this.pucks.map(q => [q.id, r(q.x), r(q.y), r(q.vx), r(q.vy), r(q.w), r(q.bend || 0)]),
-      p: this.pl.map(p => [r(p.x), r(p.y), r(p.vx), r(p.vy), p.lives, p.alive ? 1 : 0, r(p.cd), r(p.act)]) };
+    return { t: r(this.t), ph: this.phase, c: r(this.count), pc: this.places, k: this.pucks.map(q => [q.id, r(q.x), r(q.y), r(q.vx), r(q.vy), r(q.w), r(q.bend || 0), r(q.r), r(q.fire), q.last]),
+      e: this.evt ? [this.evt.i, r(this.evt.w), r(this.evt.t)] : 0, p: this.pl.map(p => [r(p.x), r(p.y), r(p.vx), r(p.vy), p.lives, p.alive ? 1 : 0, r(p.cd), r(p.act)]) };
   }
   // Stand vom Gastgeber übernehmen; Sprünge werden als Versatz weich ausgeblendet
   apply(s) {
-    this.t = s.t; this.phase = s.ph; this.count = s.c; this.places = s.pc;
-    this.pucks = s.k.map(([id, x, y, vx, vy, w, bend]) => { const o = this.pucks.find(q => q.id === id), q = { id, x, y, vx, vy, w, bend, a: o?.a || 0, idle: 0, last: -1, ox: 0, oy: 0, trail: o?.trail };
+    this.t = s.t; this.phase = s.ph; this.count = s.c; this.places = s.pc; this.evt = s.e ? { i: s.e[0], w: s.e[1], t: s.e[2] } : null;
+    this.pucks = s.k.map(([id, x, y, vx, vy, w, bend, r, fire, last]) => { const o = this.pucks.find(q => q.id === id), q = { id, x, y, vx, vy, w, bend, a: o?.a || 0, idle: 0, last, r, fire, banks: 0, ox: 0, oy: 0, trail: o?.trail };
       if (o) { q.ox = o.x + (o.ox || 0) - x; q.oy = o.y + (o.oy || 0) - y; if (Math.hypot(q.ox, q.oy) > 350) q.ox = q.oy = 0; } return q; });
     s.p.forEach((a, i) => { const p = this.pl[i]; p.lives = a[4]; p.alive = !!a[5]; p.cd = a[6]; p.act = a[7];
       if (i !== this.opts.me) { p.ox = p.x + (p.ox || 0) - a[0]; p.oy = p.y + (p.oy || 0) - a[1]; [p.x, p.y, p.vx, p.vy] = a; } });
   }
 }
-if (typeof module !== 'undefined') module.exports = { Sim, CHARS, LEVELS, makeArena, STEP, PUCK_R, VMAX };
+if (typeof module !== 'undefined') module.exports = { EVENTS, Sim, CHARS, LEVELS, makeArena, STEP, PUCK_R, VMAX };
