@@ -3,8 +3,16 @@ const COL = ['#ff8a2b', '#6fc3ff', '#ffd93b', '#ff5c93', '#b5f23d'];
 const cv = document.getElementById('c'), cx = cv.getContext('2d', { desynchronized: true }), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const glow = COL.concat('#ffffff').map(c => { const g = document.createElement('canvas'); g.width = g.height = 128; const x = g.getContext('2d'), r = x.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, c + 'cc'); r.addColorStop(.4, c + '44'); r.addColorStop(1, c + '00'); x.fillStyle = r; x.fillRect(0, 0, 128, 128); return g; });
 const V = { rot: 0, k: 1, ox: 0, oy: 0, bg: null, key: '', parts: [], shake: 0, flash: [], pop: [], waves: [], later: [], dpr: 1 };
-const toWorld = (x, y) => { const a = (x - V.ox) / V.k, b = (y - V.oy) / V.k, c = Math.cos(-V.rot), s = Math.sin(-V.rot); return { x: a * c - b * s, y: a * s + b * c }; };
+const toWorld = (x, y) => { if (V.three) return View3D.toWorld(x, y); const a = (x - V.ox) / V.k, b = (y - V.oy) / V.k, c = Math.cos(-V.rot), s = Math.sin(-V.rot); return { x: a * c - b * s, y: a * s + b * c }; };
 const TT = () => performance.now() / 1000, RAIN = ['#ff5c5c', '#ffb02b', '#ffe93b', '#6be86b', '#5cc8ff', '#c98bff'];
+function symbol(g, char) {
+  g.fillStyle = g.strokeStyle = '#1a1206'; g.lineWidth = .3; g.lineCap = g.lineJoin = 'round'; g.beginPath();
+  if (char === 0) { g.moveTo(.25, -1); g.lineTo(-.6, .2); g.lineTo(0, .2); g.lineTo(-.25, 1); g.lineTo(.6, -.2); g.lineTo(0, -.2); g.closePath(); g.fill(); }
+  if (char === 1) { g.moveTo(-.9, -.6); g.lineTo(.1, 0); g.lineTo(-.9, .6); g.closePath(); g.fill(); g.fillRect(.3, -.9, .4, 1.8); }
+  if (char === 2) { for (let a = 0; a < 10; a += .3) g.lineTo(Math.cos(a) * a * .095, Math.sin(a) * a * .095); g.stroke(); }
+  if (char === 3) { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; g.moveTo(Math.cos(a), Math.sin(a)); g.lineTo(-Math.cos(a), -Math.sin(a)); } g.stroke(); }
+  if (char === 4) { g.fillRect(-.9, -.75, .8, .6); g.fillRect(.1, -.75, .8, .6); g.fillRect(-.5, .1, 1, .6); }
+}
 function drawMallet(g, x, y, r, col, char, act, look = 0) {
   g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x + r * .1, y + r * .2, r * 1.03, r, 0, 0, 7); g.fill();
   let f = g.createLinearGradient(x - r, y - r, x + r, y + r); f.addColorStop(0, '#fff'); f.addColorStop(.3, col); f.addColorStop(1, shade(col, .45));
@@ -13,12 +21,7 @@ function drawMallet(g, x, y, r, col, char, act, look = 0) {
   f = g.createRadialGradient(x - r * .2, y - r * .25, r * .05, x, y, r * .58); f.addColorStop(0, '#fff'); f.addColorStop(.35, col); f.addColorStop(1, shade(col, .7));
   g.fillStyle = f; g.beginPath(); g.arc(x, y - r * .05, r * .56, 0, 7); g.fill();
   // Zeichen des Charakters auf dem Griff
-  g.save(); g.translate(x, y - r * .05); g.scale(r * .3, r * .3); g.fillStyle = g.strokeStyle = '#1a1206'; g.lineWidth = .3; g.lineCap = g.lineJoin = 'round'; g.beginPath();
-  if (char === 0) { g.moveTo(.25, -1); g.lineTo(-.6, .2); g.lineTo(0, .2); g.lineTo(-.25, 1); g.lineTo(.6, -.2); g.lineTo(0, -.2); g.closePath(); g.fill(); }
-  if (char === 1) { g.moveTo(-.9, -.6); g.lineTo(.1, 0); g.lineTo(-.9, .6); g.closePath(); g.fill(); g.fillRect(.3, -.9, .4, 1.8); }
-  if (char === 2) { for (let a = 0; a < 10; a += .3) g.lineTo(Math.cos(a) * a * .095, Math.sin(a) * a * .095); g.stroke(); }
-  if (char === 3) { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; g.moveTo(Math.cos(a), Math.sin(a)); g.lineTo(-Math.cos(a), -Math.sin(a)); } g.stroke(); }
-  if (char === 4) { g.fillRect(-.9, -.75, .8, .6); g.fillRect(.1, -.75, .8, .6); g.fillRect(-.5, .1, 1, .6); }
+  g.save(); g.translate(x, y - r * .05); g.scale(r * .3, r * .3); symbol(g, char);
   g.restore();
   const ring = (c, w, q, a = 0, b = 6.29) => { g.strokeStyle = c; g.lineWidth = w * r; g.beginPath(); g.arc(x, y, q * r, a, b); g.stroke(); };
   g.save(); g.lineCap = 'butt';
@@ -75,7 +78,11 @@ function effects(sim, ev) {
     if (k === 'serve') snd('serve', .6);
   }
 }
+function trailParts(q, x, y, c, st) {
+  if (calm) return; const jit = () => (Math.random() - .5) * q.r; if (st === 9) for (let i = 0; i < 4; i++) V.parts.push({ x: x + jit(), y: y + jit(), vx: -q.vx * .1 + jit() * 5, vy: -q.vy * .1 + jit() * 5, l: 1, c: ['#ff4a1a', '#ff9a2b', '#ffe93b'][i % 3], s: 14 }); if (st === 1) V.parts.push({ x: x + jit(), y: y + jit(), vx: jit() * 4, vy: jit() * 4, l: 1, c: '#fff6c8', s: 6 }); if (st === 2) V.parts.push({ x: x + jit(), y: y + jit(), vx: jit(), vy: jit(), l: 1, c: COL[c] || '#fff', s: 13, o: 1 }); if (st === 4) V.parts.push({ x: x + jit(), y: y + jit(), vx: jit() * 2, vy: jit() * 2, l: 1.2, c: Math.random() < .5 ? '#ff5a1a' : '#ffb02b', s: 10 }); 
+}
 function draw(sim, me, dt, menu) {
+  if (V.three) return View3D.draw(sim, me, dt, menu);
   fit(sim, me, menu); const g = cx, d = V.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(V.bg, 0, 0);
   V.shake *= Math.exp(-9 * dt); const sh = calm || menu ? 0 : V.shake;
   g.setTransform(d, 0, 0, d, 0, 0); g.translate(V.ox + (Math.random() - .5) * sh, V.oy + (Math.random() - .5) * sh); g.scale(V.k, V.k); g.rotate(V.rot);
@@ -105,7 +112,7 @@ function draw(sim, me, dt, menu) {
     q.ox = (q.ox || 0) * ease; q.oy = (q.oy || 0) * ease; const x = q.x + q.ox, y = q.y + q.oy, c = q.last >= 0 ? q.last : 5;
     q.trail = q.trail || []; q.trail.push(x, y); if (q.trail.length > 36) q.trail.splice(0, 2);
     const T = q.trail, st = q.fire > 0 ? 9 : sim.pl[q.last]?.look.t || 0, sp = Math.hypot(q.vx, q.vy); g.strokeStyle = st === 9 ? '#ff7a1a' : COL[c] || '#d9fff6';
-    if (!calm && ghost > .5 && sp > 250) { const jit = () => (Math.random() - .5) * q.r; if (st === 9) for (let i = 0; i < 4; i++) V.parts.push({ x: x + jit(), y: y + jit(), vx: -q.vx * .1 + jit() * 5, vy: -q.vy * .1 + jit() * 5, l: 1, c: ['#ff4a1a', '#ff9a2b', '#ffe93b'][i % 3], s: 14 }); if (st === 1) V.parts.push({ x: x + jit(), y: y + jit(), vx: jit() * 4, vy: jit() * 4, l: 1, c: '#fff6c8', s: 6 }); if (st === 2) V.parts.push({ x: x + jit(), y: y + jit(), vx: jit(), vy: jit(), l: 1, c: COL[c] || '#fff', s: 13, o: 1 }); if (st === 4) V.parts.push({ x: x + jit(), y: y + jit(), vx: jit() * 2, vy: jit() * 2, l: 1.2, c: Math.random() < .5 ? '#ff5a1a' : '#ffb02b', s: 10 }); } for (let i = 2; i < T.length; i += 2) { if (st === 3) g.strokeStyle = RAIN[(i >> 1) % 6]; g.globalAlpha = i / T.length * (st === 3 ? .7 : .4) * ghost; g.lineWidth = q.r * 1.7 * i / T.length; g.beginPath(); g.moveTo(T[i - 2], T[i - 1]); g.lineTo(T[i], T[i + 1]); g.stroke(); }
+    if (ghost > .5 && sp > 250) trailParts(q, x, y, c, st); for (let i = 2; i < T.length; i += 2) { if (st === 3) g.strokeStyle = RAIN[(i >> 1) % 6]; g.globalAlpha = i / T.length * (st === 3 ? .7 : .4) * ghost; g.lineWidth = q.r * 1.7 * i / T.length; g.beginPath(); g.moveTo(T[i - 2], T[i - 1]); g.lineTo(T[i], T[i + 1]); g.stroke(); }
     g.globalAlpha = .9 * ghost; const gr = q.r * (q.fire > 0 ? 5.5 : 2.8); g.drawImage(glow[cold ? 1 : q.fire > 0 ? 0 : c], x - gr, y - gr, gr * 2, gr * 2);
   }
   for (const p of sim.pl) if (p.alive) { p.ox = (p.ox || 0) * ease; p.oy = (p.oy || 0) * ease; g.globalAlpha = .55; const r = p.r * 2.3; g.drawImage(glow[p.i], p.x + p.ox - r, p.y + p.oy - r, r * 2, r * 2); }

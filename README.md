@@ -13,6 +13,7 @@ Airhockey im Browser für 1 bis 5 Spieler, an einem Gerät oder online.
 - `sim.js`: Physik, Regeln, Bots. Werte der Charaktere stehen ganz oben.
 - `progress.js`: Level, Aufgaben, Freischaltungen
 - `view.js`: Grafik und Ton
+- `view3d.js`: 3D-Ansicht mit three.js (gebündelt in `lib/three-teil.min.js`, MIT-Lizenz)
 - `app.js`: Menü, Steuerung, Online, Rang
 
 ## Lokal starten

@@ -217,6 +217,7 @@ class Sim {
       if (p.c.id === 'ramme') { const v = Math.hypot(q.vx, q.vy) || 1; q.vx *= 4000 / v; q.vy *= 4000 / v; q.fire = 1.3; this.ev.push(['fire', q.x, q.y, p.i]); if (!this.remote) p.act = 0; }
       if (p.c.id === 'dreher') { const v = Math.hypot(q.vx, q.vy) || 1, g = Math.max(v, 1300); q.vx *= g / v; q.vy *= g / v; q.w = (q.w < 0 ? -1 : 1) * 105; q.bend = 1.6; if (!this.remote) p.act = 0; }
     }
+    if (h > 200 && p.bot !== null && !this.remote) { for (const x of this.pl) x.heat = (x.heat || 0) * .9; this.pl[p.ai.aim].heat += 1; }
     if (h > 40) this.ev.push(['hit', p.x + nx * p.r, p.y + ny * p.r, h, p.i]);
   }
   walls(q) {
@@ -240,7 +241,7 @@ class Sim {
     return false;
   }
   goal(q, i) {
-    const p = this.pl[i]; this.pucks = this.pucks.filter(x => x !== q); p.lives = Math.max(0, p.lives - (this.fx('doppelt') ? 2 : 1));
+    const p = this.pl[i]; p.hurt = this.t; this.pucks = this.pucks.filter(x => x !== q); p.lives = Math.max(0, p.lives - (this.fx('doppelt') ? 2 : 1));
     const by = this.pl[q.last]; if (this.fx('klau') && by && by !== p && by.alive) by.lives = Math.min(this.lives, by.lives + 1);
     this.ev.push(['goal', q.x, q.y, i, q.last, q.banks > 0 ? 1 : 0, q.fire > 0 ? 1 : 0]);
     if (p.lives <= 0) { p.alive = false; this.places.unshift(i); this.ev.push(['out', p.x, p.y, i]); }
@@ -251,10 +252,15 @@ class Sim {
     }
     if (!this.pucks.length) this.serve.push({ t: 1, to: i });
   }
+  // Wen greift ein Bot an? Am liebsten den mit den meisten Leben, ungern den, der gerade viel abbekommt
+  target(p) {
+    const o = this.pl.filter(x => x.alive && x !== p), w = o.map(x => (.25 + x.lives / this.lives) / (1 + (x.heat || 0)) * (this.t - (x.hurt ?? -99) < 5 ? .35 : 1)); let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < o.length; i++) if ((r -= w[i]) <= 0) return o[i].i; return o.at(-1)?.i ?? p.i;
+  }
   think(p, dt) {
     const A = p.ai, L = LEVELS[p.bot], s = this.arena.sides[p.i]; if ((A.w = (A.w || 0) - dt) > 0) return;   // Reaktionszeit
     A.w = L.react;
-    if ((A.t -= L.react) < 0) { A.t = .35; A.nx = (Math.random() - .5) * 2 * L.noise; A.ny = (Math.random() - .5) * L.noise; const o = this.pl.filter(x => x.alive && x !== p); A.aim = o[Math.floor(Math.random() * o.length)]?.i ?? p.i; A.off = (Math.random() - .5) * 120; }
+    if ((A.t -= L.react) < 0) { A.t = .35; A.nx = (Math.random() - .5) * 2 * L.noise; A.ny = (Math.random() - .5) * L.noise; A.aim = this.target(p); A.off = (Math.random() - .5) * 120; }
     let q = null, best = 1e9;
     for (const x of this.pucks) { const d = Math.hypot(x.x - s.mid.x, x.y - s.mid.y) + ((x.vx * s.n.x + x.vy * s.n.y) > 0 ? 300 : 0); if (d < best) { best = d; q = x; } }
     if (!q) { p.tx = s.mid.x + s.n.x * 150; p.ty = s.mid.y + s.n.y * 150; return; }

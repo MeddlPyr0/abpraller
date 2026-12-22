@@ -74,7 +74,11 @@ $('bLocal').onclick = () => { G.mode = 'local'; G.n = 2; G.slots = [{ kind: 'tou
 $('bCustom').onclick = () => { G.mode = 'local'; G.n = G.q + 1; G.slots = [{ kind: 'touch' }]; render(); show('setup'); };
 $('bRank').onclick = showRank; $('bOnline').onclick = () => { $('netNote').hidden = netOk; $('bHost').disabled = $('bJoin').disabled = !netOk; show('join'); };
 $('bStart').onclick = start; $('bQuit').onclick = () => { if (G.mode === 'host') cast({ m: 'end' }); G.mode === 'local' ? home() : backToRoom(); };
-const sndBtn = i => { setVol(i); $('bSnd').textContent = VOL[i][0]; }; sndBtn(clamp(store.get('ton', 0) | 0, 0, 2)); $('bSnd').onclick = () => { sndBtn((vol + 1) % 3); store.set('ton', vol); };
+const sndBtn = i => { setVol(i); $('bSnd').textContent = VOL[i][0]; }; sndBtn(clamp(store.get('ton', 0) | 0, 0, 2)); 
+const btn3 = () => $('b3d').textContent = V.three ? 'Ansicht: 3D' : 'Ansicht: 2D';
+async function set3D(on) { if (on && !await View3D.load()) { on = false; msg('3D geht auf diesem Gerät nicht.'); } V.three = on; V.key = ''; $('c3').hidden = $('o').hidden = !on; cv.style.opacity = on ? 0 : 1; btn3(); }
+$('b3d').onclick = () => { const on = !V.three; store.set('3d', on); set3D(on); }; btn3(); if (store.get('3d', true)) set3D(true);
+$('bSnd').onclick = () => { sndBtn((vol + 1) % 3); store.set('ton', vol); };
 $('bFull').hidden = !document.documentElement.requestFullscreen; $('bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => msg('Vollbild geht hier nicht.'));
 $('bAgain').onclick = () => G.mode === 'local' ? start() : backToRoom();
 function backToRoom() { if (G.mode === 'guest' && !G.up) return home(); demo(); render(); show('setup'); }
@@ -146,7 +150,7 @@ function sticks() {
 }
 
 /* Online: direkte Verbindung über WebRTC, der Gastgeber rechnet */
-const Q = new URLSearchParams(location.search), PRE = 'abpraller-v6-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const Q = new URLSearchParams(location.search), PRE = 'abpraller-v7-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const netOk = !/claude/.test(location.hostname) && 'RTCPeerConnection' in window && typeof Peer !== 'undefined' && !window.claude;
 const peerOpt = Q.get('peer') ? { host: 'localhost', port: +Q.get('peer'), path: '/', secure: false } : {};
 const cast = o => { for (const c of G.conns.values()) if (c.open) c.send(o); };

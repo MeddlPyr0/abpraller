@@ -12,7 +12,7 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:500 16px/1.45 Exo,system-ui,sans-serif;overscroll-behavior:none}
 [hidden]{display:none!important}
-canvas{display:block}#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+canvas{display:block}#c3,#o{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 h1,h2{font-weight:800;font-style:italic;line-height:1;margin:0}h1{font-size:clamp(52px,15vw,88px);letter-spacing:-.03em}h2{font-size:32px}p{margin:0;color:var(--dim)}
 button,select,input{font:700 16px Exo,system-ui,sans-serif;color:var(--ink);min-height:46px;border:0;border-radius:12px;background:var(--panel);padding:0 14px;touch-action:manipulation}
 button{cursor:pointer}button:active{transform:scale(.97)}:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -29,7 +29,7 @@ select,input{border:1px solid var(--line);width:100%}
 .pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.pick button{height:auto;padding:8px 2px;display:grid;justify-items:center;gap:4px;font-size:14px}.pick [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .stat{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;align-items:center}.stat i{height:10px;border-radius:5px;background:var(--panel);overflow:hidden}.stat b{display:block;height:100%;background:var(--hot)}
 #code{font:800 italic 44px Exo;letter-spacing:.08em}
-#hud{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;display:flex;gap:8px}#hud button{background:#0c3a40cc;padding:0 12px;font-size:14px}
+#hud{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;display:flex;gap:8px}#hud button{background:#0c3a40cc;padding:0 10px;font-size:14px}
 #sk{position:fixed;right:18px;bottom:max(18px,env(safe-area-inset-bottom));width:88px;height:88px;border-radius:50%;padding:4px;font-size:13px;line-height:1.1;background:conic-gradient(var(--hot) var(--f,0%),#0c3a40 0);touch-action:none}
 #sk span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--bg);overflow-wrap:anywhere}#sk.on span{background:var(--hot);color:#2b1200}
 #msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:700;border-radius:12px;padding:10px 16px;max-width:90vw;pointer-events:none}
@@ -41,7 +41,7 @@ small{font-size:13px;font-weight:500;opacity:.8}
 .xp{display:flex;justify-content:space-between;gap:12px;padding:4px 2px}.xp b{flex:none}#oXp{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}#oXp .tier{margin-bottom:6px}
 #evt{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:12px;max-width:min(280px,70vw);padding:8px 14px 12px;border-radius:12px;background:linear-gradient(90deg,var(--hot) var(--w),#0000 0) left bottom/100% 5px no-repeat,#0c3a40e6;pointer-events:none;display:grid;font-size:14px;line-height:1.25}#evt b{font-size:17px}
 </style></head><body>
-<canvas id="c"></canvas>
+<canvas id="c3" hidden></canvas><canvas id="c"></canvas><canvas id="o" hidden></canvas>
 <section id="home" class="scr"><div>
   <h1>Abpraller</h1>
   <div class="seg" id="segM" aria-label="Modus"></div>
@@ -87,8 +87,8 @@ small{font-size:13px;font-weight:500;opacity:.8}
   <h2 id="oTitle"></h2><ol id="oList"></ol><p id="oRank"></p>
   <button class="go" id="bAgain">Nochmal</button><button data-home>Zum Menü</button><div id="oXp"></div>
 </div></section>
-<div id="hud" hidden><button id="bSnd">Ton: normal</button><button id="bFull">Vollbild</button><button id="bQuit">Beenden</button></div>
+<div id="hud" hidden><button id="b3d"></button><button id="bSnd">Ton</button><button id="bFull">Vollbild</button><button id="bQuit">Beenden</button></div>
 <div id="evt" hidden><b></b><span></span></div>
 <button id="sk" hidden><span></span></button><div id="msg" role="status" hidden></div>
-<script src="lib/peerjs.min.js"></script><script src="sim.js?v=6"></script><script src="progress.js?v=6"></script><script src="view.js?v=6"></script><script src="app.js?v=6"></script>
+<script src="lib/peerjs.min.js"></script><script src="sim.js?v=7"></script><script src="progress.js?v=7"></script><script src="view.js?v=7"></script><script src="view3d.js?v=7"></script><script src="app.js?v=7"></script>
 </body></html>
