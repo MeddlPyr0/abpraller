@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Abpraller</title>
-<meta name="claude:search" content="Airhockey-Spiel für 1 bis 5 Spieler, an einem Gerät oder online per Raumcode. Der Tisch ist je nach Spielerzahl ein Rechteck, Dreieck, Viereck oder Fünfeck, jeder verteidigt sein eigenes Tor. Mit Charakteren, Spezialfähigkeiten, Bots und Rangsystem. Leuchtende Arena auf dunklem Petrol.">
+<meta name="claude:search" content="Airhockey-Spiel für 1 bis 5 Spieler, an einem Gerät oder online per Raumcode. Der Tisch ist je nach Spielerzahl ein Rechteck, Dreieck, Viereck oder Fünfeck, jeder verteidigt sein eigenes Tor. Mit acht Charakteren, fünf Pucks, fünf Tischen, Party-Modus, Bots und Rangsystem. In 3D oder 2D.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06262b">
 <style>
@@ -26,7 +26,7 @@ select,input{border:1px solid var(--line);width:100%}
 .lab{font-weight:700;margin-bottom:6px}
 .slot{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .slot canvas,.pick canvas{width:52px;height:52px}
-.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.pick button{height:auto;padding:8px 2px;display:grid;justify-items:center;gap:4px;font-size:14px}.pick [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pick button{height:auto;padding:8px 2px;display:grid;justify-items:center;gap:4px;font-size:14px}.pick [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .stat{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;align-items:center}.stat i{height:10px;border-radius:5px;background:var(--panel);overflow:hidden}.stat b{display:block;height:100%;background:var(--hot)}
 #code{font:800 italic 44px Exo;letter-spacing:.08em}
 #hud{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;display:flex;gap:8px}#hud button{background:#0c3a40cc;padding:0 10px;font-size:14px}
@@ -40,6 +40,15 @@ small{font-size:13px;font-weight:500;opacity:.8}
 .look{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.look button{padding:6px 4px;font-size:15px}.look small{display:block}.look [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .xp{display:flex;justify-content:space-between;gap:12px;padding:4px 2px}.xp b{flex:none}#oXp{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}#oXp .tier{margin-bottom:6px}
 #evt{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:12px;max-width:min(280px,70vw);padding:8px 14px 12px;border-radius:12px;background:linear-gradient(90deg,var(--hot) var(--w),#0000 0) left bottom/100% 5px no-repeat,#0c3a40e6;pointer-events:none;display:grid;font-size:14px;line-height:1.25}#evt b{font-size:17px}
+#choose{background:var(--bg)}.stick{position:sticky;bottom:0;box-shadow:0 -14px 22px 8px var(--bg);flex:none}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.cards button{height:auto;padding:8px;display:flex;gap:10px;align-items:center;text-align:left;font-size:15px;line-height:1.2}.cards i{flex:none;width:40px;height:40px;border-radius:10px}.vPuck i{border-radius:50%}.cards small{display:block;line-height:1.25}.cards [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#menu{position:fixed;inset:0;background:#06262bcc;display:grid;place-items:center;padding:20px;z-index:5;overflow:auto}#menu>div{width:100%;max-width:340px;display:grid;gap:10px;text-align:center}
+#ask{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(320px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:14px;padding:14px;display:grid;gap:10px;z-index:6;text-align:center}#ask button{color:var(--ink)}
+#hud button{font-size:16px;padding:0 18px}
+#vig{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 20px #ff2d2d88;animation:puls 1.15s infinite}@keyframes puls{50%{opacity:.3}}
+.xp{animation:rein .3s both}@keyframes rein{from{opacity:0;transform:translateX(-14px)}}
+.conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4}.conf i{position:absolute;top:-20px;width:9px;height:15px;animation:fall 2.4s linear both}@keyframes fall{to{transform:translate(var(--x),108vh) rotate(900deg)}}
+@media(prefers-reduced-motion:reduce){.xp,#vig{animation:none}}
 </style></head><body>
 <canvas id="c3" hidden></canvas><canvas id="c"></canvas><canvas id="o" hidden></canvas>
 <section id="home" class="scr"><div>
@@ -49,6 +58,14 @@ small{font-size:13px;font-weight:500;opacity:.8}
   <button class="go" id="bQuick">Schnell gegen Bots</button>
   <div class="row"><button id="bLocal">An einem Gerät</button><button id="bOnline">Online</button></div>
   <div class="row"><button id="bCustom">Anpassen</button><button id="bRank">Level und Rang</button></div>
+</div></section>
+<section id="choose" class="scr" hidden><div>
+  <div class="head"><h2>Bereit?</h2><button data-home>Zurück</button></div><p id="chWho"></p>
+  <div><div class="lab">Charakter</div><div class="pick vChar"></div></div>
+  <div><p class="vText"></p><div class="stat vStat"></div></div>
+  <div><div class="lab">Puck</div><div class="cards vPuck"></div></div>
+  <div><div class="lab">Tisch</div><div class="cards vMap"></div></div>
+  <button class="go stick" id="bGo">Los</button>
 </div></section>
 <section id="join" class="scr" hidden><div>
   <div class="head"><h2>Online</h2><button data-home>Zurück</button></div>
@@ -60,13 +77,15 @@ small{font-size:13px;font-weight:500;opacity:.8}
   <div class="head"><h2 id="sTitle">Spiel</h2><button data-home>Zurück</button></div>
   <div id="room" hidden><p>Raumcode für deine Freunde</p><div class="row"><span id="code">----</span><button id="bLink">Link kopieren</button></div></div>
   <div><label class="lab" for="iName">Dein Name</label><input id="iName" maxlength="12" autocomplete="off"></div>
-  <div><div class="lab">Dein Charakter</div><div class="pick" id="pick"></div></div>
-  <div><p id="cText"></p><div class="stat" id="stat"></div></div>
+  <div><div class="lab">Dein Charakter</div><div class="pick vChar"></div></div>
+  <div><p class="vText"></p><div class="stat vStat"></div></div>
   <div id="hostOnly" style="display:grid;gap:14px">
     <div><div class="lab">Spieler am Tisch</div><div class="seg" id="segN"></div></div>
     <div id="slots"></div>
     <div style="display:grid;gap:14px"><div><div class="lab">Leben</div><div class="seg" id="segL"></div></div><div><div class="lab">Bots</div><div class="seg" id="segB"></div></div></div>
-    <div><div class="lab">Modus</div><div class="seg" id="segG"></div><p id="party" style="margin-top:8px">Alle paar Sekunden ein Event mit Countdown: Zweiter Puck, Puck-Regen, Riesenpuck, Mini-Puck, Glatteis, Scheunentor, Mauseloch, Strudel, Flipper, Doppelschaden, Lebensklau, Dicke Schläger und Geisterpuck. Zählt nicht für den Rang.</p></div>
+    <div><div class="lab">Puck</div><div class="cards vPuck"></div></div>
+    <div><div class="lab">Tisch</div><div class="cards vMap"></div></div>
+    <div><div class="lab">Modus</div><div class="seg" id="segG"></div><p id="party" style="margin-top:8px">Alle paar Sekunden ein Event mit Countdown: zweiter Puck, Puck-Regen, Riesenpuck, Mini-Puck, Glatteis, Scheunentor, Mauseloch, Strudel, Flipper, Doppelschaden, Lebensklau, Dicke Schläger und Geisterpuck. Zählt nicht für den Rang.</p></div>
     <div><div class="lab">Tischgröße</div><div class="seg" id="segT"></div></div>
     <div id="zwei"><div class="lab">Zweiter Puck</div><div class="seg" id="segE"></div></div>
     <div><div class="lab">Puck-Tempo</div><div class="seg" id="segP"></div></div>
@@ -85,10 +104,13 @@ small{font-size:13px;font-weight:500;opacity:.8}
 </div></section>
 <section id="over" class="scr" hidden><div>
   <h2 id="oTitle"></h2><ol id="oList"></ol><p id="oRank"></p>
-  <button class="go" id="bAgain">Nochmal</button><button data-home>Zum Menü</button><div id="oXp"></div>
+  <button class="go" id="bAgain">Nochmal</button><button id="bSwap">Charakter, Puck oder Tisch wechseln</button><button data-home>Zum Menü</button><div id="oXp"></div>
 </div></section>
-<div id="hud" hidden><button id="b3d"></button><button id="bSnd">Ton</button><button id="bFull">Vollbild</button><button id="bQuit">Beenden</button></div>
+<div id="hud" hidden><button id="bMenu">Pause</button></div>
+<div id="vig" hidden></div>
+<div id="menu" hidden><div><h2 id="mTitle">Pause</h2><p id="mNote"></p><button class="go" id="bResume">Weiterspielen</button><button id="bAsk">Pause anfragen</button><button id="b3d"></button><button id="bSnd"></button><button id="bFull">Vollbild</button><button id="bQuit">Runde beenden</button></div></div>
+<div id="ask" hidden><b id="askT"></b><div class="row"><button id="bYes">Ja (J)</button><button id="bNo">Nein (N)</button></div></div>
 <div id="evt" hidden><b></b><span></span></div>
 <button id="sk" hidden><span></span></button><div id="msg" role="status" hidden></div>
-<script src="lib/peerjs.min.js"></script><script src="sim.js?v=7"></script><script src="progress.js?v=7"></script><script src="view.js?v=7"></script><script src="view3d.js?v=7"></script><script src="app.js?v=7"></script>
+<script src="lib/peerjs.min.js"></script><script src="sim.js?v=8"></script><script src="progress.js?v=8"></script><script src="view.js?v=8"></script><script src="view3d.js?v=8"></script><script src="app.js?v=8"></script>
 </body></html>

@@ -4,7 +4,8 @@ Airhockey im Browser für 1 bis 5 Spieler, an einem Gerät oder online.
 
 - 2 Spieler am Rechteck, 3 bis 5 am Drei-, Vier- oder Fünfeck, freie Plätze übernehmen Bots
 - Standard-Modus und Party-Modus mit 13 angesagten Events (Liste oben in `sim.js`)
-- 5 Charaktere mit eigener Spezialfähigkeit
+- 5 Pucks und 5 Tische, die sich verschieden spielen
+- 8 Charaktere mit eigener Spezialfähigkeit
 - Rang für 1 gegen 1 und für 3 bis 5 Spieler, gespeichert im Browser
 - Online per Raumcode: Die Geräte verbinden sich direkt (WebRTC), der Gastgeber rechnet. Zum Verbinden wird der öffentliche PeerJS-Server genutzt.
 
