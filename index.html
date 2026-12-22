@@ -43,7 +43,7 @@ ol{list-style:none;margin:0;padding:0}ol li{display:flex;gap:12px;align-items:ce
   <div><div class="lab">Gegner</div><div class="seg" id="segQ"></div></div>
   <button class="go" id="bQuick">Schnell gegen Bots</button>
   <div class="row"><button id="bLocal">An einem Gerät</button><button id="bOnline">Online</button></div>
-  <button id="bRank">Mein Rang</button>
+  <div class="row"><button id="bCustom">Anpassen</button><button id="bRank">Mein Rang</button></div>
 </div></section>
 <section id="join" class="scr" hidden><div>
   <div class="head"><h2>Online</h2><button data-home>Zurück</button></div>
@@ -61,6 +61,10 @@ ol{list-style:none;margin:0;padding:0}ol li{display:flex;gap:12px;align-items:ce
     <div><div class="lab">Spieler am Tisch</div><div class="seg" id="segN"></div></div>
     <div id="slots"></div>
     <div style="display:grid;gap:14px"><div><div class="lab">Leben</div><div class="seg" id="segL"></div></div><div><div class="lab">Bots</div><div class="seg" id="segB"></div></div></div>
+    <div><div class="lab">Tischgröße</div><div class="seg" id="segT"></div></div>
+    <div><div class="lab">Zweiter Puck</div><div class="seg" id="segE"></div></div>
+    <div><div class="lab">Puck-Tempo</div><div class="seg" id="segP"></div></div>
+    <p>Diese Einstellungen und dein Charakter gelten auch für den Schnellstart.</p>
     <button class="go" id="bStart">Los</button>
   </div>
   <div id="guestOnly" hidden><ol id="gList"></ol><p style="margin-top:12px">Der Gastgeber startet das Spiel.</p></div>
@@ -76,5 +80,5 @@ ol{list-style:none;margin:0;padding:0}ol li{display:flex;gap:12px;align-items:ce
 </div></section>
 <div id="hud" hidden><button id="bSnd">Ton aus</button><button id="bFull">Vollbild</button><button id="bQuit">Beenden</button></div>
 <button id="sk" hidden><span></span></button><div id="msg" role="status" hidden></div>
-<script src="lib/peerjs.min.js"></script><script src="sim.js?v=2"></script><script src="view.js?v=2"></script><script src="app.js?v=2"></script>
+<script src="lib/peerjs.min.js"></script><script src="sim.js?v=4"></script><script src="view.js?v=4"></script><script src="app.js?v=4"></script>
 </body></html>

@@ -4,12 +4,12 @@ const PUCK_R = 32, VMAX = 2500, STEP = 1 / 240;
 const PHY = {
   slide: 14, air: .05, air2: .00009,   // Gleiten: Restreibung, Luftwiderstand linear und quadratisch
   wall: .9, wallLoss: .00007, wallMu: .14, // Bande: Rückprall, Verlust bei hartem Aufprall, Reibung
-  mallet: .8, malletMu: .2, mass: 6,   // Schläger: Rückprall, Reibung, Gewicht im Vergleich zum Puck
+  malletMu: .2, mass: 6,   // Schläger: Rückprall, Reibung, Gewicht im Vergleich zum Puck
   grip: 28, accel: 70000,              // Hand: wie direkt der Schläger folgt, höchste Beschleunigung
   curve: .003, skillCurve: .016        // Bahnkrümmung durch Drall: normal und beim Kurvenschuss
 };
 const CHARS = [
-  { id: 'blitz', name: 'Blitz', speed: 5, power: 2, size: 2, skill: 'Turbo', text: 'Drei Sekunden lang fast doppelt so schnell.', cd: 10, dur: 3 },
+  { id: 'blitz', name: 'Blitz', speed: 5, power: 2, size: 2, skill: 'Turbo', text: 'Drei Sekunden lang bekommt der Puck fast doppelt so viel Schwung von dir.', cd: 10, dur: 3 },
   { id: 'ramme', name: 'Ramme', speed: 2, power: 5, size: 2, skill: 'Volltreffer', text: 'Der nächste Schlag geht mit voller Wucht raus.', cd: 11, dur: 5 },
   { id: 'dreher', name: 'Dreher', speed: 3, power: 3, size: 3, skill: 'Kurvenschuss', text: 'Der nächste Schlag fliegt in einer starken Kurve.', cd: 9, dur: 5 },
   { id: 'frost', name: 'Frost', speed: 3, power: 2, size: 4, skill: 'Einfrieren', text: 'Bremst alle Pucks für anderthalb Sekunden.', cd: 13, dur: 1.5 },
@@ -24,9 +24,10 @@ const dot = (a, b) => a.x * b.x + a.y * b.y;
 const dir = a => ({ x: Math.cos(a), y: Math.sin(a) });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-function makeArena(n) {
+const SIZES = [1, 1.28, 1.55], PACE = [{ hit: .55, air: 2 }, { hit: .8, air: 1 }, { hit: .95, air: .45 }];
+function makeArena(n, f = 1) {   // f: Tischgröße, Puck und Schläger bleiben gleich groß
   const R = { 3: 680, 4: 640, 5: 620 }[n], cut = { 2: 80, 3: 120, 4: 85, 5: 60 }[n];
-  const goal = { 2: 150, 3: 180, 4: 165, 5: 150 }[n];
+  const goal = { 2: 150, 3: 180, 4: 165, 5: 150 }[n] * (1 + (f - 1) * .6);
   const corners = [];
   // Seite 0 liegt unten, dann im Uhrzeigersinn. Die Fläche dazwischen gehört niemandem (nur beim Rechteck).
   if (n === 2) corners.push([360, 620, 0], [-360, 620, -1], [-360, -620, 1], [360, -620, -1]);
@@ -34,6 +35,7 @@ function makeArena(n) {
     const a = Math.PI / 2 + i * 2 * Math.PI / n - Math.PI / n;
     corners.push([R * Math.cos(a), R * Math.sin(a), i]);
   }
+  for (const c of corners) { c[0] *= f; c[1] *= f; }
   const pts = [], m = corners.length;
   corners.forEach((c, i) => {
     const p = corners[(i + m - 1) % m], q = corners[(i + 1) % m];
@@ -58,7 +60,7 @@ function makeArena(n) {
 class Sim {
   // players: [{name, char, bot: null|0|1|2}]
   constructor(players, lives = 5, opts = {}) {
-    this.n = players.length; this.arena = makeArena(this.n); this.opts = opts; this.remote = !!opts.remote;
+    this.n = players.length; this.size = SIZES[opts.size ?? 1]; this.pace = PACE[opts.pace ?? 1]; this.arena = makeArena(this.n, this.size); this.opts = opts; this.remote = !!opts.remote;
     this.lives = lives; this.t = 0; this.phase = 'count'; this.count = opts.demo ? .1 : 3.2; this.ev = []; this.pucks = []; this.pid = 0; this.places = []; this.extra = 18; this.serve = [];
     this.pl = players.map((p, i) => {
       const c = CHARS[p.char], s = this.arena.sides[i], home = { x: s.mid.x + s.n.x * 150, y: s.mid.y + s.n.y * 150 };
@@ -92,7 +94,7 @@ class Sim {
       const a = q.w * (q.bend > 0 ? PHY.skillCurve : PHY.curve) * dt * k, c = Math.cos(a), s = Math.sin(a);          // Drall krümmt die Bahn
       [q.vx, q.vy] = [q.vx * c - q.vy * s, q.vx * s + q.vy * c];
       q.bend = Math.max(0, (q.bend || 0) - dt * k);
-      const v0 = Math.hypot(q.vx, q.vy), f = v0 > 0 ? Math.max(0, 1 - (PHY.slide / v0 + PHY.air + PHY.air2 * v0) * dt * k) : 1; q.vx *= f; q.vy *= f; q.w *= Math.exp(-.45 * dt * k);
+      const v0 = Math.hypot(q.vx, q.vy), f = v0 > 0 ? Math.max(0, 1 - (PHY.slide / v0 + (PHY.air + PHY.air2 * v0) * this.pace.air) * dt * k) : 1; q.vx *= f; q.vy *= f; q.w *= Math.exp(-.45 * dt * k);
       q.x += q.vx * dt * k; q.y += q.vy * dt * k; q.a += q.w * dt * k;
       if (!this.pl[this.zoneOf(q)].alive) { q.vx -= q.x * dt * .7; q.vy -= q.y * dt * .7; }   // leere Zonen blasen den Puck zurück
       for (const p of this.pl) if (p.alive) this.hitMallet(q, p);
@@ -122,14 +124,19 @@ class Sim {
       else { const a = this.pl.filter(x => x.alive); this.addPuck(0, 0, a[Math.floor(Math.random() * a.length)].i); }
       return false;
     });
-    if (this.n > 2 && this.pl.filter(p => p.alive).length > 2 && (this.extra -= dt) < 0) {
+    if (this.opts.extra && this.pl.filter(p => p.alive).length > 1 && (this.extra -= dt) < 0) {
       this.extra = 18;
       if (this.pucks.length === 1 && !this.serve.length && Math.hypot(this.pucks[0].x, this.pucks[0].y) > 150) { const a = this.pl.filter(x => x.alive); this.addPuck(0, 0, a[Math.floor(Math.random() * a.length)].i); this.ev.push(['extra']); }
     }
   }
+  // Maus und Finger: Der Schläger ist nach T Sekunden exakt am Ziel, ohne Trägheit
+  glide(i, T) { const p = this.pl[i], q = { x: p.tx, y: p.ty }; this.keepIn(q, p.r, i); p.gx = (q.x - p.x) / T; p.gy = (q.y - p.y) / T; p.gt = T; }
   moveMallet(p, dt) {
     const turbo = p.c.id === 'blitz' && p.act > 0 ? 1.8 : 1, lim = p.max * turbo * (p.bot !== null ? LEVELS[p.bot].speed : 1);
-    if (!(this.remote && p.i !== this.opts.me)) {
+    if (p.direct) {
+      const on = p.gt > dt / 2, cap = 9000, v = on ? Math.hypot(p.gx, p.gy) : 0, s = v > cap ? cap / v : 1;
+      p.vx = on ? p.gx * s : 0; p.vy = on ? p.gy * s : 0; p.gt -= dt;
+    } else if (!(this.remote && p.i !== this.opts.me)) {
       let vx = (p.tx - p.x) * PHY.grip, vy = (p.ty - p.y) * PHY.grip; const v = Math.hypot(vx, vy);
       if (v > lim) { vx *= lim / v; vy *= lim / v; }
       const ax = vx - p.vx, ay = vy - p.vy, a = Math.hypot(ax, ay), m = PHY.accel * dt, s = a > m ? m / a : 1;   // Trägheit
@@ -138,6 +145,11 @@ class Sim {
     const ox = p.x, oy = p.y; p.x += p.vx * dt; p.y += p.vy * dt;
     this.keepIn(p, p.r, p.i);
     p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt;
+    if (p.direct) {   // Schwung für den Schlag: kurz geglättet, begrenzt durch den Charakter
+      const m = Math.min(1, dt * 70); p.hx = (p.hx || 0) + (p.vx - (p.hx || 0)) * m; p.hy = (p.hy || 0) + (p.vy - (p.hy || 0)) * m;
+    }
+    const hx = p.direct ? p.hx : p.vx, hy = p.direct ? p.hy : p.vy, hv = Math.hypot(hx, hy), hl = hv > p.max * turbo ? p.max * turbo / hv : 1;
+    p.sx = hx * hl; p.sy = hy * hl;
   }
   keepIn(p, r, i) {
     for (let k = 0; k < 3; k++) {
@@ -156,9 +168,9 @@ class Sim {
     const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, o = p.r + PUCK_R - d; if (o <= 0) return;
     const nx = dx / d, ny = dy / d; q.x += nx * o; q.y += ny * o;
     const bx = q.vx, by = q.vy, share = PHY.mass / (PHY.mass + 1);
-    const h = this.bounce(q, nx, ny, p.vx, p.vy, (1 + PHY.mallet) * share - 1, PHY.malletMu); if (!h) return;
-    if (!(this.remote && p.i !== this.opts.me)) { p.vx -= (q.vx - bx) / PHY.mass; p.vy -= (q.vy - by) / PHY.mass; }   // Rückstoß
-    const push = Math.max(0, p.vx * nx + p.vy * ny) * (p.pow - 1); q.vx += nx * push; q.vy += ny * push; q.last = p.i;
+    const h = this.bounce(q, nx, ny, p.sx || 0, p.sy || 0, (1 + this.pace.hit) * share - 1, PHY.malletMu); if (!h) return;
+    if (!p.direct && !(this.remote && p.i !== this.opts.me)) { p.vx -= (q.vx - bx) / PHY.mass; p.vy -= (q.vy - by) / PHY.mass; }   // Rückstoß
+    const push = Math.max(0, (p.sx || 0) * nx + (p.sy || 0) * ny) * (p.pow - 1); q.vx += nx * push; q.vy += ny * push; q.last = p.i;
     if (p.act > 0 && h > 200) {
       if (p.c.id === 'ramme') { const v = Math.hypot(q.vx, q.vy) || 1; q.vx *= 2100 / v; q.vy *= 2100 / v; if (!this.remote) p.act = 0; }
       if (p.c.id === 'dreher') { const v = Math.hypot(q.vx, q.vy) || 1, g = Math.max(v, 1300); q.vx *= g / v; q.vy *= g / v; q.w = (q.w < 0 ? -1 : 1) * 105; q.bend = 1.6; if (!this.remote) p.act = 0; }
@@ -204,7 +216,7 @@ class Sim {
     for (const x of this.pucks) { const d = Math.hypot(x.x - s.mid.x, x.y - s.mid.y) + ((x.vx * s.n.x + x.vy * s.n.y) > 0 ? 300 : 0); if (d < best) { best = d; q = x; } }
     if (!q) { p.tx = s.mid.x + s.n.x * 150; p.ty = s.mid.y + s.n.y * 150; return; }
     const rel = { x: q.x - s.mid.x, y: q.y - s.mid.y }, depth = dot(rel, s.n), side = dot(rel, s.t), vn = q.vx * s.n.x + q.vy * s.n.y, vt = q.vx * s.t.x + q.vy * s.t.y;
-    const mine = this.zoneOf(q) === p.i, danger = vn < -700 && depth < 700 && Math.abs(side + vt * depth / -vn) < 200;
+    const mine = this.zoneOf(q) === p.i, danger = vn < -700 && depth < 700 * this.size && Math.abs(side + vt * depth / -vn) < 200;
     if (danger && ['mauer', 'frost'].includes(p.c.id) && Math.random() < .5) this.ability(p.i);
     if (mine && vn > -650) {
       const g = this.arena.sides[A.aim], ax = g.mid.x + g.t.x * A.off - q.x, ay = g.mid.y + g.t.y * A.off - q.y, l = Math.hypot(ax, ay) || 1, dx = ax / l, dy = ay / l;
@@ -230,7 +242,7 @@ class Sim {
     this.pucks = s.k.map(([id, x, y, vx, vy, w, bend]) => { const o = this.pucks.find(q => q.id === id), q = { id, x, y, vx, vy, w, bend, a: o?.a || 0, idle: 0, last: -1, ox: 0, oy: 0, trail: o?.trail };
       if (o) { q.ox = o.x + (o.ox || 0) - x; q.oy = o.y + (o.oy || 0) - y; if (Math.hypot(q.ox, q.oy) > 350) q.ox = q.oy = 0; } return q; });
     s.p.forEach((a, i) => { const p = this.pl[i]; p.lives = a[4]; p.alive = !!a[5]; p.cd = a[6]; p.act = a[7];
-      if (i !== this.opts.me || Math.hypot(p.x - a[0], p.y - a[1]) > 260) { p.ox = p.x + (p.ox || 0) - a[0]; p.oy = p.y + (p.oy || 0) - a[1]; [p.x, p.y, p.vx, p.vy] = a; } });
+      if (i !== this.opts.me) { p.ox = p.x + (p.ox || 0) - a[0]; p.oy = p.y + (p.oy || 0) - a[1]; [p.x, p.y, p.vx, p.vy] = a; } });
   }
 }
 if (typeof module !== 'undefined') module.exports = { Sim, CHARS, LEVELS, makeArena, STEP, PUCK_R, VMAX };

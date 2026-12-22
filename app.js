@@ -5,6 +5,11 @@ const G = { sim: null, playing: false, me: 0, mode: 'local', n: 5, lives: 5, lev
 const prof = Object.assign({ name: 'Spieler', char: 0 }, store.get('prof', {})); prof.char = clamp(prof.char | 0, 0, 4);
 const KINDS = { touch: 'Touch', wasd: 'WASD', arrow: 'Pfeile', pad0: 'Controller 1', pad1: 'Controller 2', pad2: 'Controller 3', pad3: 'Controller 4', bot: 'Bot', net: 'Online' };
 
+// Tisch-Einstellungen, bleiben gespeichert und gelten auch für den Schnellstart
+const OPT = store.get('tisch', {}); for (const [k, d, m] of [['size', 1, 2], ['extra', 0, 1], ['pace', 1, 2], ['lives', 5, 7], ['level', 1, 2]]) G[k] = clamp((OPT[k] ?? d) | 0, 0, m);
+if (![3, 5, 7].includes(G.lives)) G.lives = 5;
+const table = () => ({ size: G.size, extra: G.extra, pace: G.pace });
+
 /* Rang */
 const TIERS = [['Bronze', 0, '#d08a52'], ['Silber', 1000, '#cfdde0'], ['Gold', 1120, '#ffd93b'], ['Platin', 1260, '#7fe3d4'], ['Diamant', 1420, '#6fc3ff'], ['Champion', 1600, '#ff5c93']];
 const month = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1); };
@@ -27,11 +32,11 @@ G.q = clamp(store.get('gegner', 4) | 0, 1, 4);
 function quick() { $('segQ').innerHTML = [1, 2, 3, 4].map(v => `<button data-v="${v}" aria-pressed="${G.q === v}">${v}</button>`).join(''); }
 $('segQ').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.q = +b.dataset.v; store.set('gegner', G.q); quick(); demo(); }; quick();
 let mt; const msg = s => { $('msg').textContent = s; $('msg').hidden = false; clearTimeout(mt); mt = setTimeout(() => $('msg').hidden = true, 3500); };
-function show(id) { for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id; $('hud').hidden = !!id; if (id) $('sk').hidden = true; }
+function show(id) { for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id; $('hud').hidden = !!id; cv.style.cursor = id ? '' : 'none'; if (id) $('sk').hidden = true; }
 function home() { leave(); demo(); show('home'); }
-function demo() { V.flash = []; G.playing = false; G.me = 0; G.sim = new Sim([0, 1, 2, 3, 4].slice(0, G.q + 1).map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true }); }
+function demo() { V.flash = []; G.playing = false; G.me = 0; G.sim = new Sim([0, 1, 2, 3, 4].slice(0, G.q + 1).map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true, size: 1 }); }
 function leave() { if (G.peer) { G.peer.destroy(); G.peer = null; } G.conns.clear(); G.up = null; G.mode = 'local'; }
-const seg = (id, vals, key, names) => { $(id).innerHTML = vals.map((v, i) => `<button data-v="${v}" aria-pressed="${G[key] === v}">${names ? names[i] : v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) { G[key] = +b.dataset.v; render(); } }; };
+const seg = (id, vals, key, names) => { $(id).innerHTML = vals.map((v, i) => `<button data-v="${v}" aria-pressed="${G[key] === v}">${names ? names[i] : v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) { G[key] = +b.dataset.v; store.set('tisch', { ...table(), lives: G.lives, level: G.level }); render(); } }; };
 function fixSlots() {
   while (G.slots.length < G.n) G.slots.push({ kind: G.mode === 'host' ? 'net' : 'bot', char: G.slots.length % 5 });
   for (const s of G.slots.splice(G.n)) if (s.conn) { const f = G.slots.find(x => !x.conn && x.kind === 'net') || G.slots.find(x => x.kind === 'bot'); if (f) Object.assign(f, s); else { s.conn.send({ m: 'full' }); G.conns.delete(s.conn.peer); } }
@@ -42,12 +47,12 @@ function render() {
   $('pick').innerHTML = CHARS.map((c, i) => `<button data-c="${i}" aria-pressed="${prof.char === i}"><canvas width="104" height="104"></canvas>${c.name}</button>`).join('');
   $('pick').querySelectorAll('canvas').forEach((k, i) => drawMallet(k.getContext('2d'), 50, 48, 40, COL[guest ? Math.max(0, G.me) : 0], i));
   const c = CHARS[prof.char]; $('cText').textContent = `${c.skill}: ${c.text}`;
-  $('stat').innerHTML = [['Tempo', c.speed], ['Schlagkraft', c.power], ['Größe', c.size]].map(([n, v]) => `<span>${n}</span><i><b style="width:${v * 20}%"></b></i>`).join('');
+  $('stat').innerHTML = [['Schwung', c.speed], ['Schlagkraft', c.power], ['Größe', c.size]].map(([n, v]) => `<span>${n}</span><i><b style="width:${v * 20}%"></b></i>`).join('');
   $('hostOnly').hidden = guest; $('hostOnly').style.display = guest ? 'none' : 'grid'; $('guestOnly').hidden = !guest; $('room').hidden = G.mode !== 'host';
   $('sTitle').textContent = G.mode === 'local' ? 'Spiel einrichten' : 'Online-Raum';
-  $('help').textContent = 'Steuerung: Finger oder Maus bewegen. Spezialfähigkeit mit Doppeltipp, Mausklick oder dem runden Knopf. Tasten: WASD mit Leertaste, Pfeile mit Enter. Controller: Stick und Knopf A.';
+  $('help').textContent = 'Steuerung: Finger oder Maus bewegen, der Schläger klebt daran. Spezialfähigkeit mit Doppeltipp, Rechtsklick, Leertaste oder dem runden Knopf. Tasten: WASD mit Leertaste, Pfeile mit Enter. Controller: Stick und Knopf A.';
   if (guest) return;
-  fixSlots(); seg('segN', [2, 3, 4, 5], 'n'); seg('segL', [3, 5, 7], 'lives'); seg('segB', [0, 1, 2], 'level', ['Leicht', 'Mittel', 'Schwer']);
+  fixSlots(); seg('segN', [2, 3, 4, 5], 'n'); seg('segL', [3, 5, 7], 'lives'); seg('segT', [0, 1, 2], 'size', ['Klein', 'Groß', 'Riesig']); seg('segE', [0, 1], 'extra', ['Aus', 'Ab und zu']); seg('segP', [0, 1, 2], 'pace', ['Ruhig', 'Normal', 'Schnell']); seg('segB', [0, 1, 2], 'level', ['Leicht', 'Mittel', 'Schwer']);
   $('slots').innerHTML = G.slots.map((s, i) => { const ks = Object.keys(KINDS).filter(k => (k !== 'net' || G.mode === 'host') && (i || !['net', 'bot'].includes(k)));
     return `<div class="slot"><canvas width="104" height="104"></canvas>${s.conn ? `<b>${esc(s.name)}</b><span>ist da</span>` : `<select id="kind${i}" data-k="${i}" aria-label="Steuerung Platz ${i + 1}">${ks.map(k => `<option value="${k}" ${k === s.kind ? 'selected' : ''}>${k === 'net' ? 'Online frei' : KINDS[k]}</option>`).join('')}</select>${i ? `<select id="char${i}" data-ch="${i}" aria-label="Charakter Platz ${i + 1}">${CHARS.map((c, j) => `<option value="${j}" ${j === s.char ? 'selected' : ''}>${c.name}</option>`).join('')}</select>` : `<b style="overflow:hidden;text-overflow:ellipsis">${esc(prof.name)}</b>`}`}</div>`; }).join('');
   $('slots').querySelectorAll('canvas').forEach((k, i) => drawMallet(k.getContext('2d'), 50, 48, 40, COL[i], G.slots[i].char));
@@ -59,6 +64,7 @@ $('iName').value = prof.name; $('iName').oninput = () => { prof.name = $('iName'
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = home);
 $('bQuick').onclick = () => { G.mode = 'local'; G.n = G.q + 1; G.slots = [{ kind: 'touch', char: prof.char }]; while (G.slots.length < G.n) G.slots.push({ kind: 'bot', char: (prof.char + G.slots.length) % 5 }); start(); };
 $('bLocal').onclick = () => { G.mode = 'local'; G.n = 2; G.slots = [{ kind: 'touch' }, { kind: 'touch', char: 1 }]; render(); show('setup'); };
+$('bCustom').onclick = () => { G.mode = 'local'; G.n = G.q + 1; G.slots = [{ kind: 'touch' }]; render(); show('setup'); };
 $('bRank').onclick = showRank; $('bOnline').onclick = () => { $('netNote').hidden = netOk; $('bHost').disabled = $('bJoin').disabled = !netOk; show('join'); };
 $('bStart').onclick = start; $('bQuit').onclick = () => { if (G.mode === 'host') cast({ m: 'end' }); G.mode === 'local' ? home() : backToRoom(); };
 $('bSnd').onclick = () => { mute = !mute; $('bSnd').textContent = mute ? 'Ton an' : 'Ton aus'; };
@@ -72,11 +78,13 @@ function start() {
   audio(); fixSlots(); let guests = 0;
   const seats = G.slots.map((s, i) => { const bot = s.kind === 'bot' || (s.kind === 'net' && !s.conn); if (localKinds(s.kind)) guests++;
     return { name: i === 0 ? prof.name : s.conn ? s.name : bot ? 'Bot ' + CHARS[s.char].name : 'Spieler ' + (i + 1), char: s.char, bot, elo: s.conn ? s.elo[ladder(G.n)] : bot ? LEVELS[G.level].elo : rating()[ladder(G.n)] }; });
-  G.seats = seats; G.solo = guests === 1; G.rated = guests === 1; begin(seats, G.lives, 0, false);
-  for (const s of G.slots) if (s.conn) s.conn.send({ m: 'start', seats, lives: G.lives, you: G.slots.indexOf(s) });
+  G.seats = seats; G.solo = guests === 1; G.rated = guests === 1; begin(seats, G.lives, 0, false, table());
+  for (const s of G.slots) if (s.conn) s.conn.send({ m: 'start', seats, lives: G.lives, o: table(), you: G.slots.indexOf(s) });
 }
-function begin(seats, lives, me, remote) {
-  G.me = me; G.seats = seats; G.sim = new Sim(seats.map(s => ({ name: s.name, char: s.char, bot: s.bot ? (remote ? 0 : G.level) : null })), lives, remote ? { remote: true, me } : {});
+function begin(seats, lives, me, remote, o = {}) {
+  o = { size: clamp((o.size ?? 1) | 0, 0, 2), extra: o.extra ? 1 : 0, pace: clamp((o.pace ?? 1) | 0, 0, 2) };
+  G.me = me; G.seats = seats; G.sim = new Sim(seats.map(s => ({ name: s.name, char: s.char, bot: s.bot ? (remote ? 0 : G.level) : null })), lives, remote ? { ...o, remote: true, me } : o);
+  G.sim.pl.forEach((p, i) => p.direct = remote ? i === me : G.slots[i].kind === 'touch' || !!G.slots[i].conn);
   G.playing = true; G.acc = 0; G.slow = 0; G.ended = false; ptr.clear(); V.parts = []; V.flash = []; show(null);
   $('sk').hidden = !G.solo; $('sk').firstChild.textContent = CHARS[seats[me].char].skill;
 }
@@ -96,11 +104,11 @@ function finish() {
 const ptr = new Map(), keys = new Set(), taps = {};
 const useSkill = i => { if (G.mode === 'guest') G.up?.send({ m: 'sk' }); else G.sim.ability(i); };
 const touchSlots = () => G.mode === 'guest' ? [G.me] : G.slots.map((s, i) => s.kind === 'touch' ? i : -1).filter(i => i >= 0);
-const aim = (i, x, y) => { const p = G.sim.pl[i]; p.tx = clamp(x, -900, 900); p.ty = clamp(y, -900, 900); };
+const aim = (i, x, y) => { const p = G.sim.pl[i]; p.tx = clamp(x, -1500, 1500); p.ty = clamp(y, -1500, 1500); };
 cv.addEventListener('pointerdown', e => {
   audio(); if (!G.playing) return; e.preventDefault(); const T = touchSlots(), w = toWorld(e.clientX, e.clientY), now = performance.now();
   if (T.length === 1) {
-    const i = T[0]; if (e.pointerType === 'mouse') return useSkill(i);
+    const i = T[0]; if (e.pointerType === 'mouse') { try { cv.setPointerCapture(e.pointerId); } catch { } if (e.button === 2) useSkill(i); else aim(i, w.x, w.y); return; }
     if (ptr.size || now - (taps[i] || 0) < 280) useSkill(i); taps[i] = now; if (!ptr.size) { ptr.set(e.pointerId, { i, rel: true, x: w.x, y: w.y }); const p = G.sim.pl[i]; p.tx = p.x; p.ty = p.y; }
   } else { const i = G.sim.zoneOf(w); if (!T.includes(i)) return; if (now - (taps[i] || 0) < 280) useSkill(i); taps[i] = now; ptr.set(e.pointerId, { i }); aim(i, w.x, w.y); }
 });
@@ -128,7 +136,7 @@ function sticks() {
 }
 
 /* Online: direkte Verbindung über WebRTC, der Gastgeber rechnet */
-const Q = new URLSearchParams(location.search), PRE = 'abpraller-v2-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const Q = new URLSearchParams(location.search), PRE = 'abpraller-v4-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const netOk = !/claude/.test(location.hostname) && 'RTCPeerConnection' in window && typeof Peer !== 'undefined' && !window.claude;
 const peerOpt = Q.get('peer') ? { host: 'localhost', port: +Q.get('peer'), path: '/', secure: false } : {};
 const cast = o => { for (const c of G.conns.values()) if (c.open) c.send(o); };
@@ -142,14 +150,14 @@ function host(tries) {
   P.on('open', () => { $('bHost').disabled = false; G.mode = 'host'; G.n = 5; G.slots = [{ kind: 'touch' }]; $('code').textContent = G.code = code; render(); show('setup'); });
   P.on('error', e => { if (e.type === 'unavailable-id' && tries) return host(tries - 1); perr(e); }); P.on('disconnected', () => { if (!P.destroyed) setTimeout(() => { if (!P.destroyed && P.disconnected) P.reconnect(); }, 1500); });
   P.on('connection', c => {
-    const gone = () => { if (!G.conns.delete(c.peer)) return; const i = G.slots.findIndex(s => s.conn === c); if (i < 0) return; msg(`${G.slots[i].name} ist weg.`); delete G.slots[i].conn; if (G.playing) G.sim.pl[i].bot = G.level; else render(); };
+    const gone = () => { if (!G.conns.delete(c.peer)) return; const i = G.slots.findIndex(s => s.conn === c); if (i < 0) return; msg(`${G.slots[i].name} ist weg.`); delete G.slots[i].conn; if (G.playing) { G.sim.pl[i].bot = G.level; G.sim.pl[i].direct = false; } else render(); };
     c.seen = Date.now(); c.gone = gone; c.on('close', gone); c.on('error', gone); c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') gone(); });
     c.on('data', d => {
       c.seen = Date.now(); if (!d || typeof d !== 'object') return; let i = G.slots.findIndex(s => s.conn === c);
       if (d.m === 'hi') {
         if (i < 0) { if (G.playing) { c.send({ m: 'busy' }); return; } i = G.slots.findIndex(s => s.kind === 'net' && !s.conn); if (i < 0) i = G.slots.findIndex(s => s.kind === 'bot'); if (i < 0) { c.send({ m: 'full' }); return; } G.conns.set(c.peer, c); G.slots[i].kind = 'net'; G.slots[i].conn = c; }
         const s = G.slots[i]; s.name = okName(d.name); s.char = okChar(d.char); s.elo = { duell: clamp(num(d.elo?.duell, 950), 0, 3000), gruppe: clamp(num(d.elo?.gruppe, 950), 0, 3000) }; if (!G.playing) render();
-      } else if (i >= 0 && G.playing) { if (d.m === 'in' && Number.isFinite(d.x) && Number.isFinite(d.y)) aim(i, d.x, d.y); if (d.m === 'sk') G.sim.ability(i); }
+      } else if (i >= 0 && G.playing) { if (d.m === 'in' && Number.isFinite(d.x) && Number.isFinite(d.y)) { aim(i, d.x, d.y); G.sim.glide(i, .025); } if (d.m === 'sk') G.sim.ability(i); }
     });
   });
 }
@@ -164,7 +172,7 @@ function join(code) {
     c.on('data', d => {
       if (d.m === 'full' || d.m === 'busy') { msg(d.m === 'full' ? 'Der Raum ist voll.' : 'Da läuft gerade ein Spiel, gleich nochmal versuchen.'); home(); }
       if (d.m === 'lobby') { G.me = d.you; $('gList').innerHTML = d.list.map((n, i) => `<li><i class="dot" style="background:${COL[i]}"></i><span>${esc(n)}${i === d.you ? ' (du)' : ''}</span></li>`).join(''); if (!G.playing) render(); }
-      if (d.m === 'start') { G.seq = 0; begin(d.seats, d.lives, d.you, true); }
+      if (d.m === 'start') { G.seq = 0; begin(d.seats, d.lives, d.you, true, d.o); }
       if (d.m === 'end' && G.playing) { msg('Der Gastgeber hat beendet.'); backToRoom(); }
       if (d.m === 's' && G.playing) { effects(G.sim, d.e); if (d.q > G.seq) { G.seq = d.q; G.sim.apply(d.s); } if (G.sim.phase === 'over' && !G.ended) finish(); }
     });
@@ -177,7 +185,9 @@ let last = performance.now(), netT = 0, seq = 0, evq = [];
 function tick(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now; const s = G.sim;
   if (G.playing) sticks(); G.slow = Math.max(0, G.slow - dt); G.acc += dt * (G.slow > 0 ? .25 : 1);
-  while (G.acc >= STEP) { G.acc -= STEP; s.step(); }
+  const steps = Math.floor(G.acc / STEP + 1e-9);
+  if (steps && G.playing) s.pl.forEach((p, i) => { if (p.direct && (G.mode === 'guest' || !G.slots[i].conn)) s.glide(i, steps * STEP); });
+  for (let i = 0; i < steps; i++) { G.acc -= STEP; s.step(); }
   const ev = s.ev; s.ev = [];
   if (G.mode === 'guest' && G.playing) effects(s, ev.filter(e => e[0] === 'hit' && e[4] === G.me)); else if (G.playing) effects(s, ev);
   if (G.playing && G.mode !== 'guest') {
@@ -188,7 +198,8 @@ function tick(now) {
   netT += dt; if (G.playing) evq.push(...ev);
   if (netT > 1 / 30 && G.playing) { netT = 0;
     if (G.mode === 'host') { const st = s.pack(), r = Math.round; for (const o of G.slots) if (o.conn?.open) { const i = G.slots.indexOf(o); o.conn.send({ m: 's', q: ++seq, s: st, e: evq.filter(e => !(e[0] === 'hit' && e[4] === i)).map(e => e.map(v => typeof v === 'number' ? r(v) : v)) }); } }
-    if (G.mode === 'guest' && G.up?.open) { const p = s.pl[G.me]; G.up.send({ m: 'in', x: p.tx, y: p.ty }); } evq = []; }
+    evq = []; }
+  if (G.mode === 'guest' && G.playing && G.up?.open) { const p = s.pl[G.me]; G.up.send({ m: 'in', x: p.tx, y: p.ty }); }
   if (s.phase === 'over' && !G.playing && $('over').hidden) demo();
   if (!$('sk').hidden) { const p = s.pl[G.me]; $('sk').style.setProperty('--f', (1 - p.cd / p.c.cd) * 100 + '%'); $('sk').classList.toggle('on', p.cd <= 0 && p.alive); }
   if ($('setup').hidden && $('rank').hidden && $('join').hidden) draw(G.sim, G.me, dt, !G.playing && !$('home').hidden);

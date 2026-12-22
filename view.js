@@ -1,6 +1,6 @@
 // Zeichnen, Effekte und Ton
 const COL = ['#ff8a2b', '#6fc3ff', '#ffd93b', '#ff5c93', '#b5f23d'];
-const cv = document.getElementById('c'), cx = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const cv = document.getElementById('c'), cx = cv.getContext('2d', { desynchronized: true }), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const glow = COL.concat('#ffffff').map(c => { const g = document.createElement('canvas'); g.width = g.height = 128; const x = g.getContext('2d'), r = x.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, c + 'cc'); r.addColorStop(.4, c + '44'); r.addColorStop(1, c + '00'); x.fillStyle = r; x.fillRect(0, 0, 128, 128); return g; });
 const V = { rot: 0, k: 1, ox: 0, oy: 0, bg: null, key: '', parts: [], shake: 0, flash: [], dpr: 1 };
 const toWorld = (x, y) => { const a = (x - V.ox) / V.k, b = (y - V.oy) / V.k, c = Math.cos(-V.rot), s = Math.sin(-V.rot); return { x: a * c - b * s, y: a * s + b * c }; };
@@ -24,7 +24,7 @@ function drawMallet(g, x, y, r, col, char, act) {
 function shade(c, k) { const n = parseInt(c.slice(1), 16); return `rgb(${(n >> 16) * k | 0},${(n >> 8 & 255) * k | 0},${(n & 255) * k | 0})`; }
 function fit(sim, me, menu) {
   const d = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight;
-  const key = [w, h, d, sim.n, me, menu, sim.pl.map(p => +p.alive)].join(); if (key === V.key && V.sim === sim) return; V.key = key; V.sim = sim; V.dpr = d;
+  const key = [w, h, d, sim.n, me, menu, sim.size, sim.pl.map(p => +p.alive)].join(); if (key === V.key && V.sim === sim) return; V.key = key; V.sim = sim; V.dpr = d;
   cv.width = w * d; cv.height = h * d; V.rot = -me * 2 * Math.PI / sim.n;
   const c = Math.cos(V.rot), s = Math.sin(V.rot), P = sim.arena.pts.map(p => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c })), xs = P.map(p => p.x), ys = P.map(p => p.y);
   const x0 = Math.min(...xs) - 62, x1 = Math.max(...xs) + 62, y0 = Math.min(...ys) - 62, y1 = Math.max(...ys) + 62, top = menu ? 0 : 62, H = menu ? Math.max(200, document.querySelector('#home>div').getBoundingClientRect().top) : h - top - 8;
@@ -36,11 +36,11 @@ function fit(sim, me, menu) {
   g.save(); g.translate(0, 0); g.shadowColor = '#000a'; g.shadowBlur = 60 * V.k * d; g.fillStyle = '#04191c'; path(48); g.fill(); g.restore();
   g.fillStyle = '#134e55'; path(48); g.fill(); g.fillStyle = '#0a3338'; path(20); g.fill();
   g.save(); path(); g.clip();
-  f = g.createRadialGradient(0, 0, 0, 0, 0, 720); f.addColorStop(0, '#e9fbf6'); f.addColorStop(1, '#b4dcd9'); f = (() => { const q = g.createRadialGradient(0, 0, 0, 0, 0, 720); q.addColorStop(0, '#1b6a72'); q.addColorStop(1, '#0d434a'); return q; })(); g.fillStyle = f; g.fillRect(-900, -900, 1800, 1800);
-  sim.arena.sides.forEach((e, i) => { if (!sim.pl[i].alive) return; const q = g.createRadialGradient(e.mid.x, e.mid.y, 0, e.mid.x, e.mid.y, 430); q.addColorStop(0, COL[i] + '66'); q.addColorStop(1, COL[i] + '00'); g.fillStyle = q; g.fillRect(-900, -900, 1800, 1800); });
-  g.fillStyle = '#06262b77'; for (let x = -720; x <= 720; x += 36) for (let y = -720; y <= 720; y += 36) { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); }
+  f = g.createRadialGradient(0, 0, 0, 0, 0, 720 * sim.size); f.addColorStop(0, '#e9fbf6'); f.addColorStop(1, '#b4dcd9'); f = (() => { const q = g.createRadialGradient(0, 0, 0, 0, 0, 720 * sim.size); q.addColorStop(0, '#1b6a72'); q.addColorStop(1, '#0d434a'); return q; })(); g.fillStyle = f; g.fillRect(-1400, -1400, 2800, 2800);
+  sim.arena.sides.forEach((e, i) => { if (!sim.pl[i].alive) return; const q = g.createRadialGradient(e.mid.x, e.mid.y, 0, e.mid.x, e.mid.y, 430 * sim.size); q.addColorStop(0, COL[i] + '66'); q.addColorStop(1, COL[i] + '00'); g.fillStyle = q; g.fillRect(-1400, -1400, 2800, 2800); });
+  g.fillStyle = '#06262b77'; for (let x = -1116; x <= 1116; x += 36) for (let y = -1116; y <= 1116; y += 36) { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); }
   g.strokeStyle = '#d9fff655'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 105, 0, 7); g.stroke();
-  for (let i = 0; i < sim.n; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / sim.n - Math.PI / sim.n; g.beginPath(); g.moveTo(105 * Math.cos(a), 105 * Math.sin(a)); g.lineTo(900 * Math.cos(a), 900 * Math.sin(a)); g.stroke(); }
+  for (let i = 0; i < sim.n; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / sim.n - Math.PI / sim.n; g.beginPath(); g.moveTo(105 * Math.cos(a), 105 * Math.sin(a)); g.lineTo(1400 * Math.cos(a), 1400 * Math.sin(a)); g.stroke(); }
   sim.arena.sides.forEach((e, i) => { if (!sim.pl[i].alive) return; g.strokeStyle = COL[i] + '99'; g.beginPath(); g.arc(e.mid.x, e.mid.y, sim.arena.goal + 45, 0, 7); g.stroke(); });
   g.restore();
 }
