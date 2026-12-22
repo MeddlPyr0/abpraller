@@ -23,10 +23,13 @@ function showRank() {
 }
 
 /* Bildschirme */
+G.q = clamp(store.get('gegner', 4) | 0, 1, 4);
+function quick() { $('segQ').innerHTML = [1, 2, 3, 4].map(v => `<button data-v="${v}" aria-pressed="${G.q === v}">${v}</button>`).join(''); }
+$('segQ').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.q = +b.dataset.v; store.set('gegner', G.q); quick(); demo(); }; quick();
 let mt; const msg = s => { $('msg').textContent = s; $('msg').hidden = false; clearTimeout(mt); mt = setTimeout(() => $('msg').hidden = true, 3500); };
 function show(id) { for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id; $('hud').hidden = !!id; if (id) $('sk').hidden = true; }
 function home() { leave(); demo(); show('home'); }
-function demo() { G.playing = false; G.me = 0; G.sim = new Sim([0, 1, 2, 3, 4].map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true }); }
+function demo() { V.flash = []; G.playing = false; G.me = 0; G.sim = new Sim([0, 1, 2, 3, 4].slice(0, G.q + 1).map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true }); }
 function leave() { if (G.peer) { G.peer.destroy(); G.peer = null; } G.conns.clear(); G.up = null; G.mode = 'local'; }
 const seg = (id, vals, key, names) => { $(id).innerHTML = vals.map((v, i) => `<button data-v="${v}" aria-pressed="${G[key] === v}">${names ? names[i] : v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) { G[key] = +b.dataset.v; render(); } }; };
 function fixSlots() {
@@ -54,7 +57,7 @@ $('slots').onchange = e => { const d = e.target.dataset; if (d.k) G.slots[d.k].k
 $('pick').onclick = e => { const b = e.target.closest('button'); if (!b) return; prof.char = +b.dataset.c; store.set('prof', prof); render(); hello(); };
 $('iName').value = prof.name; $('iName').oninput = () => { prof.name = $('iName').value.trim().slice(0, 12) || 'Spieler'; store.set('prof', prof); if (G.slots[0]) G.slots[0].name = prof.name; hello(); lobby(); };
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = home);
-$('bQuick').onclick = () => { G.mode = 'local'; G.n = 5; G.slots = [{ kind: 'touch', char: prof.char }]; while (G.slots.length < G.n) G.slots.push({ kind: 'bot', char: (prof.char + G.slots.length) % 5 }); start(); };
+$('bQuick').onclick = () => { G.mode = 'local'; G.n = G.q + 1; G.slots = [{ kind: 'touch', char: prof.char }]; while (G.slots.length < G.n) G.slots.push({ kind: 'bot', char: (prof.char + G.slots.length) % 5 }); start(); };
 $('bLocal').onclick = () => { G.mode = 'local'; G.n = 2; G.slots = [{ kind: 'touch' }, { kind: 'touch', char: 1 }]; render(); show('setup'); };
 $('bRank').onclick = showRank; $('bOnline').onclick = () => { $('netNote').hidden = netOk; $('bHost').disabled = $('bJoin').disabled = !netOk; show('join'); };
 $('bStart').onclick = start; $('bQuit').onclick = () => { if (G.mode === 'host') cast({ m: 'end' }); G.mode === 'local' ? home() : backToRoom(); };
@@ -74,7 +77,7 @@ function start() {
 }
 function begin(seats, lives, me, remote) {
   G.me = me; G.seats = seats; G.sim = new Sim(seats.map(s => ({ name: s.name, char: s.char, bot: s.bot ? (remote ? 0 : G.level) : null })), lives, remote ? { remote: true, me } : {});
-  G.playing = true; G.acc = 0; G.slow = 0; G.ended = false; ptr.clear(); V.parts = []; show(null);
+  G.playing = true; G.acc = 0; G.slow = 0; G.ended = false; ptr.clear(); V.parts = []; V.flash = []; show(null);
   $('sk').hidden = !G.solo; $('sk').firstChild.textContent = CHARS[seats[me].char].skill;
 }
 function finish() {
@@ -125,7 +128,7 @@ function sticks() {
 }
 
 /* Online: direkte Verbindung über WebRTC, der Gastgeber rechnet */
-const Q = new URLSearchParams(location.search), PRE = 'abpraller-v1-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const Q = new URLSearchParams(location.search), PRE = 'abpraller-v2-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const netOk = !/claude/.test(location.hostname) && 'RTCPeerConnection' in window && typeof Peer !== 'undefined' && !window.claude;
 const peerOpt = Q.get('peer') ? { host: 'localhost', port: +Q.get('peer'), path: '/', secure: false } : {};
 const cast = o => { for (const c of G.conns.values()) if (c.open) c.send(o); };
@@ -190,7 +193,7 @@ function tick(now) {
   if (!$('sk').hidden) { const p = s.pl[G.me]; $('sk').style.setProperty('--f', (1 - p.cd / p.c.cd) * 100 + '%'); $('sk').classList.toggle('on', p.cd <= 0 && p.alive); }
   if ($('setup').hidden && $('rank').hidden && $('join').hidden) draw(G.sim, G.me, dt, !G.playing && !$('home').hidden);
 }
-const loop = t => { tick(t); requestAnimationFrame(loop); };
+const loop = t => { requestAnimationFrame(loop); tick(t); };
 // Im Hintergrund hält der Browser die Animation an. Der Gastgeber rechnet dann per Timer weiter, soweit der Browser das zulässt.
 setInterval(() => { if (document.hidden && G.mode === 'host' && G.playing) tick(performance.now()); }, 50);
 // Lebenszeichen: Wer 8 Sekunden still ist, wird durch einen Bot ersetzt

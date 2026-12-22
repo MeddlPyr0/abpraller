@@ -27,7 +27,7 @@ function fit(sim, me, menu) {
   const key = [w, h, d, sim.n, me, menu, sim.pl.map(p => +p.alive)].join(); if (key === V.key && V.sim === sim) return; V.key = key; V.sim = sim; V.dpr = d;
   cv.width = w * d; cv.height = h * d; V.rot = -me * 2 * Math.PI / sim.n;
   const c = Math.cos(V.rot), s = Math.sin(V.rot), P = sim.arena.pts.map(p => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c })), xs = P.map(p => p.x), ys = P.map(p => p.y);
-  const x0 = Math.min(...xs) - 62, x1 = Math.max(...xs) + 62, y0 = Math.min(...ys) - 62, y1 = Math.max(...ys) + 62, top = menu ? 0 : 62, H = menu ? h * .62 : h - top - 8;
+  const x0 = Math.min(...xs) - 62, x1 = Math.max(...xs) + 62, y0 = Math.min(...ys) - 62, y1 = Math.max(...ys) + 62, top = menu ? 0 : 62, H = menu ? Math.max(200, document.querySelector('#home>div').getBoundingClientRect().top) : h - top - 8;
   V.k = Math.min(w / (x1 - x0), H / (y1 - y0)); V.ox = w / 2 - (x0 + x1) / 2 * V.k; V.oy = top + H / 2 - (y0 + y1) / 2 * V.k;
   const b = V.bg = document.createElement('canvas'); b.width = cv.width; b.height = cv.height; const g = b.getContext('2d'); g.scale(d, d);
   let f = g.createRadialGradient(w / 2, V.oy, 0, w / 2, V.oy, Math.max(w, h) * .8); f.addColorStop(0, '#0f5058'); f.addColorStop(1, '#06262b'); g.fillStyle = f; g.fillRect(0, 0, w, h);
