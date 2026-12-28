@@ -31,7 +31,8 @@ const MAPS = [
   { name: 'Eishalle', text: 'Der Puck gleitet fast ewig', air: .3, wall: 0, swirl: 0 },
   { name: 'Neon', text: 'Die Banden federn stärker', air: 1, wall: .1, swirl: 0 },
   { name: 'Strand', text: 'Sand bremst, du musst fester schlagen', air: 2.3, wall: -.06, swirl: 0 },
-  { name: 'Weltraum', text: 'Schwerelos mit leichtem Strudel', air: .35, wall: .03, swirl: 210 }
+  { name: 'Weltraum', text: 'Schwerelos mit leichtem Strudel', air: .35, wall: .03, swirl: 210 },
+  { name: 'Kathedrale', text: 'Steinsäulen auf dem Tisch, um die du herumspielst', air: .9, wall: 0, swirl: 0, pillars: 1 }
 ];
 const LEVELS = [
   { name: 'Leicht', speed: .42, noise: 125, react: .2, elo: 850 },
@@ -56,13 +57,16 @@ const EVENTS = [
   { id: 'doppelt', name: 'Doppelschaden', text: 'Jedes Tor kostet zwei Leben', dur: 11 },
   { id: 'klau', name: 'Lebensklau', text: 'Wer trifft, klaut dem Gegner ein Leben', dur: 12 },
   { id: 'gross', name: 'Dicke Schläger', text: 'Alle Schläger wachsen', dur: 11 },
-  { id: 'geist', name: 'Geisterpuck', text: 'Der Puck verschwindet immer wieder', dur: 10 }
+  { id: 'geist', name: 'Geisterpuck', text: 'Der Puck verschwindet immer wieder', dur: 10 },
+  { id: 'mond', name: 'Mondtisch', text: 'Kaum noch Schwerkraft', dur: 12, only: 'pin' },
+  { id: 'falsch', name: 'Falschrum', text: 'Linker und rechter Flipper sind vertauscht', dur: 10, only: 'pin' },
+  { id: 'steil', name: 'Steilhang', text: 'Die Kugel fällt doppelt so schnell', dur: 10, only: 'pin' }
 ];
 const WARN = 3;
 const SIZES = [1, 1.28, 1.55], PACE = [{ hit: .55, air: 2 }, { hit: .8, air: 1 }, { hit: .95, air: .45 }];
 function makeArena(n, f = 1) {   // f: Tischgröße, Puck und Schläger bleiben gleich groß
-  const R = { 3: 680, 4: 640, 5: 620 }[n], cut = { 2: 80, 3: 120, 4: 85, 5: 60 }[n];
-  const goal = { 2: 150, 3: 180, 4: 165, 5: 150 }[n] * (1 + (f - 1) * .6);
+  const R = { 3: 680, 4: 640, 5: 620, 6: 660 }[n], cut = { 2: 80, 3: 120, 4: 85, 5: 60, 6: 50 }[n];
+  const goal = { 2: 150, 3: 180, 4: 165, 5: 150, 6: 140 }[n] * (1 + (f - 1) * .6);
   const corners = [];
   // Seite 0 liegt unten, dann im Uhrzeigersinn. Die Fläche dazwischen gehört niemandem (nur beim Rechteck).
   if (n === 2) corners.push([360, 620, 0], [-360, 620, -1], [-360, -620, 1], [360, -620, -1]);
@@ -105,8 +109,13 @@ class Sim {
     this.addPuck(0, 0, Math.floor(Math.random() * this.n));
   }
   // Ab 75 Sekunden wachsen die Tore langsam, damit keine Runde ewig dauert
+  pool() { return EVENTS.map((e, i) => e.only ? -1 : i).filter(i => i >= 0); }
   fx(id) { return !!this.evt && this.evt.w <= 0 && EVENTS[this.evt.i].id === id; }
   bumpers() { return this.fx('flipper') ? [0, 1, 2].map(i => ({ ...(a => ({ x: Math.cos(a) * 135 * this.size, y: Math.sin(a) * 135 * this.size }))(this.t * .7 + i * 2.094), r: 40 })) : []; }
+  pillars() {
+    if (!this.map.pillars) return [];
+    return this.pcache ||= this.arena.sides.map((_, i) => { const a = Math.PI / 2 + (i * 2 - 1) * Math.PI / this.n, d = 275 * this.size; return { x: Math.cos(a) * d, y: Math.sin(a) * d, r: 30 }; });
+  }
   goalHalf(i) { const p = this.pl[i], ev = this.fx('offen') ? 1.6 : this.fx('dicht') ? .55 : 1; return Math.min(this.arena.sides[i].len / 2 - 30, ev * this.arena.goal * (1 + clamp((this.t - 75) / 200, 0, .4)) * (p.c.id === 'mauer' && p.act > 0 ? .5 : 1)); }
   // Jeder hat gleich viel Fläche. Scheidet jemand aus, teilen sich die Nachbarn sein Feld, so bleibt jeder Puck erreichbar.
   areas() {
@@ -150,6 +159,7 @@ class Sim {
       for (const p of this.pl) if (p.alive && p.act > 0 && p.c.id === 'magnet') { const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 520) { const f = (900 + 5200 * (1 - d / 520)) * dt, b = Math.exp(-1.6 * dt); q.vx = q.vx * b + dx / d * f; q.vy = q.vy * b + dy / d * f; } }
       if (this.fx('strudel')) { const l = Math.hypot(q.x, q.y) || 1; q.vx += (-q.y * 1000 - q.x * 260) / l * dt; q.vy += (q.x * 1000 - q.y * 260) / l * dt; }
       for (const b of pegs) { const dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy) || 1; if (d < b.r + q.r) { q.x = b.x + dx / d * (b.r + q.r); q.y = b.y + dy / d * (b.r + q.r); const h = this.bounce(q, dx / d, dy / d, 0, 0, 1.15, .1); if (h > 0) { q.vx += dx / d * 260; q.vy += dy / d * 260; this.ev.push(['wall', b.x + dx / d * b.r, b.y + dy / d * b.r, h + 400]); } } }
+      for (const b of this.pillars()) { const dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy) || 1; if (d < b.r + q.r) { q.x = b.x + dx / d * (b.r + q.r); q.y = b.y + dy / d * (b.r + q.r); const h = this.bounce(q, dx / d, dy / d, 0, 0, .88, .12); if (h > 60) { q.banks++; this.ev.push(['wall', b.x + dx / d * b.r, b.y + dy / d * b.r, h]); } } }
       const a = q.w * (q.bend > 0 ? PHY.skillCurve : PHY.curve * this.kind.curve) * dt * k, c = Math.cos(a), s = Math.sin(a);          // Drall krümmt die Bahn
       [q.vx, q.vy] = [q.vx * c - q.vy * s, q.vx * s + q.vy * c];
       q.bend = Math.max(0, (q.bend || 0) - dt * k);
@@ -188,7 +198,7 @@ class Sim {
     if (!E) {
       if (!this.opts.party && !this.opts.extra) return;
       if ((this.next -= dt) < 0) {
-        let i = 0; if (this.opts.party) do i = Math.floor(Math.random() * EVENTS.length); while (i === this.lastEvt);
+        let i = 0; if (this.opts.party) { const P = this.pool(); do i = P[Math.floor(Math.random() * P.length)]; while (i === this.lastEvt); }
         this.lastEvt = i; this.evt = { i, w: WARN, t: EVENTS[i].dur }; this.ev.push(['warn', i]);
       }
     } else if (E.w > 0) {
@@ -224,6 +234,7 @@ class Sim {
   }
   keepIn(p, r, i) {
     for (let k = 0; k < 3; k++) {
+      for (const b of this.pillars()) { const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, o = b.r + r * .97 - d; if (o > 0) { p.x += dx / d * o; p.y += dy / d * o; } }
       for (const e of this.arena.edges) { const d = (p.x - e.mid.x) * e.n.x + (p.y - e.mid.y) * e.n.y; if (d < r) { p.x += e.n.x * (r - d); p.y += e.n.y * (r - d); } }
       for (const z of this.areas()[i]?.n || []) { const d = dot(p, z); if (d < r * .5) { p.x += z.x * (r * .5 - d); p.y += z.y * (r * .5 - d); } }
     }

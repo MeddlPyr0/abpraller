@@ -1,7 +1,7 @@
 // 3D-Ansicht. Liest nur den Spielstand, Physik und Regeln bleiben in sim.js.
 // Maße wie in der Simulation: x und y liegen auf dem Tisch, z ist die Höhe.
 const View3D = (() => {
-  let floorMesh, T, R, S, cam, world, table = null, dyn, ray, plane, state = {}, ready = null, spot, fire, points, trails, hd = 1, slow = 0, okT = 0;
+  let props = null, floorMesh, T, R, S, cam, world, table = null, dyn, ray, plane, state = {}, ready = null, spot, fire, points, trails, hd = 1, slow = 0, okT = 0;
   const canvas = document.getElementById('c3'), over = document.getElementById('o'), touch = matchMedia('(pointer:coarse)').matches;
   const RAIL = 58, TOP = 40, MAXP = 420, MAXT = 90;
 
@@ -48,6 +48,7 @@ const View3D = (() => {
     const TH = THEME[sim.opts.map] || THEME[0], t = tex(W, W, g => {
       g.translate(W / 2, W / 2); g.scale(k, k); g.fillStyle = TH.ice3; g.fillRect(-ext, -ext, 2 * ext, 2 * ext);
       sim.arena.sides.forEach((e, i) => { if (!sim.pl[i].alive) return; const q = g.createRadialGradient(e.mid.x, e.mid.y, 0, e.mid.x, e.mid.y, 520 * sim.size); q.addColorStop(0, COL[i] + 'b0'); q.addColorStop(1, COL[i] + '00'); g.fillStyle = q; g.fillRect(-ext, -ext, 2 * ext, 2 * ext); });
+      if (sim.opts.map === 5) rosette(g, 330 * sim.size, '#8b6a24', .45);
       g.lineWidth = 9; g.strokeStyle = TH.l1; g.beginPath(); g.arc(0, 0, 105, 0, 7); g.stroke(); g.fillStyle = TH.l1; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill();
       g.strokeStyle = TH.l2; for (const z of sim.areas()) if (z) { g.beginPath(); g.moveTo(105 * Math.cos(z.lo), 105 * Math.sin(z.lo)); g.lineTo(1500 * Math.cos(z.lo), 1500 * Math.sin(z.lo)); g.stroke(); }
       sim.arena.sides.forEach((e, i) => { if (!sim.pl[i].alive) return; g.strokeStyle = shade(COL[i], .75); g.lineWidth = 8; g.beginPath(); g.arc(e.mid.x, e.mid.y, sim.arena.goal + 45, 0, 7); g.stroke(); });
@@ -60,15 +61,61 @@ const View3D = (() => {
   function floorOf(m) {
     if (floors[m]) return floors[m]; if (!m) return floors[0] = floorMesh.material;
     const t = tex(1024, 1024, (g, w, h) => {
-      g.fillStyle = [0, '#a9cfe0', '#0d0518', '#d9ae68', '#05060f'][m]; g.fillRect(0, 0, w, h);
+      g.fillStyle = [0, '#a9cfe0', '#0d0518', '#d9ae68', '#05060f', '#3d3a40', '#3a0c16'][m]; g.fillRect(0, 0, w, h);
       if (m === 1) for (let i = 0; i < 120; i++) { g.strokeStyle = `rgba(255,255,255,${.1 + Math.random() * .25})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 40 + Math.random() * 220, Math.random() * 6, Math.random() * 6 + .7); g.stroke(); }
       if (m === 2) { for (const [c, l] of [['#ff3fd0', 5], ['#ffb8f0', 1.5]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(0, 0, w / 2, h / 2); g.strokeRect(w / 2, h / 2, w / 2, h / 2); g.strokeRect(w / 2, 0, w / 2, h / 2); g.strokeRect(0, h / 2, w / 2, h / 2); } }
       if (m === 3) { for (let i = 0; i < 26000; i++) { const v = Math.random(); g.fillStyle = v < .5 ? 'rgba(120,75,25,.22)' : 'rgba(255,244,214,.3)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.lineWidth = 9; for (let y = 0; y < h; y += 64) { g.strokeStyle = 'rgba(120,75,25,.13)'; g.beginPath(); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / w * 12.566 + y) * 12); g.stroke(); } }
+      if (m === 5) for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) { const v = 62 + Math.random() * 22; g.fillStyle = `rgb(${v + 6},${v + 2},${v})`; g.fillRect(x * 256 + (y % 2) * 128 + 2, y * 128 + 2, 252, 124); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .16})`; g.fillRect(x * 256 + (y % 2) * 128 + Math.random() * 250, y * 128 + Math.random() * 120, 3, 3); } }
+      if (m === 6) carpet(g, w, h);
       if (m === 4) for (let i = 0; i < 700; i++) { g.fillStyle = Math.random() < .15 ? '#ffd9a0' : '#fff'; g.globalAlpha = Math.random(); g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() ** 3 * 3.2 + .4, 0, 7); g.fill(); }
     }); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(m === 4 ? 5 : 8, m === 4 ? 5 : 8);
-    return floors[m] = m === 2 || m === 4 ? new T.MeshBasicMaterial({ map: t }) : new T.MeshStandardMaterial({ map: t, roughness: m === 1 ? .25 : .95 });
+    return floors[m] = m === 2 || m === 4 ? new T.MeshBasicMaterial({ map: t }) : new T.MeshStandardMaterial({ map: t, roughness: m === 1 ? .25 : m === 5 ? .6 : .95 });
   }
+  // Kathedrale: Säulen, Kerzen und das bunte Licht der Fenster auf dem Boden
+  function church() {
+    props = new T.Group(); S.add(props); const stone = new T.MeshStandardMaterial({ color: '#8f877b', roughness: .9 }), gold = new T.MeshStandardMaterial({ color: '#d9a437', metalness: 1, roughness: .3 }), wax = new T.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffb24a', emissiveIntensity: .35 });
+    const lt = tex(1024, 1024, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); for (let i = 0; i < 3; i++) lancet(g, 60 + i * 320, 60, 270, 1); }), glass = new T.MeshBasicMaterial({ map: lt, transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false });
+    for (const [x, z, r] of [[-1500, 150, .5], [1450, 500, .35], [250, -1500, .42]]) { const m = new T.Mesh(new T.PlaneGeometry(1500, 1500), glass); m.rotation.set(-Math.PI / 2, 0, r); m.position.set(x, -757, z); props.add(m); }
+    for (const [x, z] of [[-1500, -1000], [1500, -1000], [-2050, 500], [2050, 500], [-650, -1900], [650, -1900]]) { const g = new T.Group(); for (let i = 0; i < 8; i++) { const c = mesh(new T.CylinderGeometry(46, 46, 3000, 14), stone); c.position.set(Math.cos(i * .785) * 105, 740, Math.sin(i * .785) * 105); g.add(c); } const b = mesh(new T.CylinderGeometry(190, 220, 90, 8), stone); b.position.y = -715; const k = mesh(new T.CylinderGeometry(105, 105, 3000, 12), stone); k.position.y = 740; g.add(b, k); g.position.set(x, 0, z); props.add(g); }
+    props.flames = []; for (const [x, z] of [[-1050, -620], [1050, -620], [-1150, 620], [1150, 620]]) { const p = mesh(new T.CylinderGeometry(9, 9, 620, 10), gold), f = mesh(new T.CylinderGeometry(70, 95, 26, 16), gold), a = mesh(new T.CylinderGeometry(92, 60, 14, 16), gold); p.position.set(x, -450, z); f.position.set(x, -748, z); a.position.set(x, -140, z); props.add(p, f, a); for (let i = 0; i < 5; i++) { const cx = x + (i ? Math.cos(i * 1.571) * 62 : 0), cz = z + (i ? Math.sin(i * 1.571) * 62 : 0), h = i ? 70 : 110, c = mesh(new T.CylinderGeometry(12, 12, h, 10), wax), l = new T.Mesh(new T.SphereGeometry(11, 10, 8), new T.MeshBasicMaterial({ color: '#ffd071' })); c.position.set(cx, -133 + h / 2, cz); l.scale.y = 2; l.position.set(cx, -112 + h, cz); props.add(c, l); props.flames.push(l); } }
+    for (const x of [-1050, 1050]) { const l = new T.PointLight('#ff9a3c', 700, 1600, 1); l.position.set(x, 60, -560); props.add(l); props.flames.push(l); }
+  }
+  function clearProps() { if (props) { S.remove(props); props.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); props = null; } }
+  function flipperShape(L) { const s = new T.Shape(), a = 15, b = 9; s.absarc(0, 0, a, Math.PI / 2, Math.PI * 1.5); s.lineTo(L, -b); s.absarc(L, 0, b, -Math.PI / 2, Math.PI / 2); s.closePath(); return s; }
+  function buildPin(sim) {
+    clearProps(); if (table) { world.remove(table); table.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); }
+    table = new T.Group(); world.add(table); const A = sim.table, H = 36; floorMesh.material = floorOf(6); spot.color.set('#ffe2b8'); S.background.set('#1f060b'); dyn = { pucks: [], goals: [], flips: [], bumps: [], lamps: [], lives: [], shut: [] };
+    const shape = P => { const s = new T.Shape(); P.forEach((p, i) => i ? s.lineTo(p.x, -p.y) : s.moveTo(p.x, -p.y)); s.closePath(); return s; }, slab = (s, h, y, m, bv = 0) => { const g = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: !!bv, bevelSize: bv, bevelThickness: bv, bevelSegments: 3 }); g.rotateX(-Math.PI / 2); const o = mesh(g, m); o.position.y = y; table.add(o); return o; };
+    const W = touch ? 1024 : 2048, ext = Math.max(...A.pts.map(p => Math.max(Math.abs(p.x), Math.abs(p.y)))) + 10, art = tex(W, W, g => { g.translate(W / 2, W / 2); g.scale(W / 2 / ext, W / 2 / ext); pinArt(g, sim); }), plate = new T.ExtrudeGeometry(shape(A.pts), { depth: 1, bevelEnabled: false }), uv = plate.getAttribute('uv'), po = plate.getAttribute('position');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, po.getX(i) / 2 / ext + .5, po.getY(i) / 2 / ext + .5); plate.rotateX(-Math.PI / 2); const pl = mesh(plate, new T.MeshPhysicalMaterial({ map: art, roughness: .35, clearcoat: .6, clearcoatRoughness: .08 }), false); pl.position.y = -1; table.add(pl);
+    const lack = new T.MeshPhysicalMaterial({ color: '#a3121f', roughness: .25, clearcoat: 1, clearcoatRoughness: .06 }), chrome = new T.MeshStandardMaterial({ color: '#e6ebee', metalness: 1, roughness: .14 }), black = new T.MeshStandardMaterial({ color: '#080203', roughness: .9 }), gold = new T.MeshStandardMaterial({ color: '#e9b949', metalness: 1, roughness: .25 });
+    slab(shape(hull(A.pts, 78)), 190, -196, lack, 4); const top = shape(hull(A.pts, 80)); top.holes.push(shape(A.pts)); slab(top, H - 4, 0, lack, 3); const trim = shape(hull(A.pts, 92)); trim.holes.push(shape(hull(A.pts, 78))); slab(trim, 12, H - 12, chrome, 2); const line = shape(hull(A.pts, 58)); line.holes.push(shape(hull(A.pts, 53))); slab(line, 2, H - .5, gold);
+    hull(A.pts, -30).forEach((p, i, L) => { if (i % Math.max(1, Math.round(L.length / 4))) return; const l = mesh(new T.CylinderGeometry(30, 22, 560, 18), chrome); l.position.set(p.x * .9, -480, p.y * .9); table.add(l); });
+    const quad = (e, d0, d1, y0, y1, m) => { const o = mesh(prism(new T.BufferGeometry(), [{ x: e.a.x + e.n.x * d0, y: e.a.y + e.n.y * d0 }, { x: e.b.x + e.n.x * d0, y: e.b.y + e.n.y * d0 }, { x: e.b.x - e.n.x * d1, y: e.b.y - e.n.y * d1 }, { x: e.a.x - e.n.x * d1, y: e.a.y - e.n.y * d1 }], y0, y1), m); table.add(o); return o; };
+    for (const e of A.segs) if (e.hole) { quad(e, 0, 44, H - 2, H + 2.4, black); const q = quad(e, 12, 2, 0, 24, new T.MeshStandardMaterial({ color: '#7fe9ff', emissive: '#2fb8ff', emissiveIntensity: 1.2 })); dyn.shut[e.owner] = q; } else { quad(e, 1, 8, 0, H + 7, chrome); if (e.slope) quad(e, 3, 0, 8, 24, new T.MeshStandardMaterial({ color: COL[e.owner], emissive: COL[e.owner], emissiveIntensity: .35, roughness: .6 })); }
+    for (const s of A.seats) for (const [x, y] of [[-PIN.half, PIN.depth], [PIN.half, PIN.depth]]) { const c = mesh(new T.CylinderGeometry(9, 9, H + 12, 18), gold), q = s.at(x, y); c.position.set(q.x, H / 2, q.y); table.add(c); }
+    // Flipper
+    sim.pl.forEach((p, i) => { dyn.flips[i] = [0, 1].map(k => { const g = new T.Group(), rub = new T.MeshStandardMaterial({ color: '#c8161d', roughness: .55 }), ge = new T.ExtrudeGeometry(flipperShape(PIN.len), { depth: 14, bevelEnabled: true, bevelSize: 2, bevelThickness: 2, bevelSegments: 2, curveSegments: 14 }), gt = new T.ExtrudeGeometry(flipperShape(PIN.len), { depth: 26, bevelEnabled: true, bevelSize: 1, bevelThickness: 2, bevelSegments: 2, curveSegments: 14 }); gt.scale(1, .72, 1); ge.rotateX(-Math.PI / 2); gt.rotateX(-Math.PI / 2); const a = mesh(ge, rub), b = mesh(gt, new T.MeshPhysicalMaterial({ color: '#fffaf0', roughness: .3, clearcoat: 1 })), c = mesh(new T.CylinderGeometry(7, 7, 36, 16), chrome); a.position.y = 7; b.position.y = 3; c.position.y = 18; g.add(a, b, c); const q = A.seats[i].at((k ? 1 : -1) * PIN.half, PIN.depth); g.position.set(q.x, 0, q.y); g.rub = rub; table.add(g); return g; });
+      dyn.lives[i] = sim.coop ? [] : Array.from({ length: sim.lives + 3 }, () => { const o = mesh(new T.SphereGeometry(9, 16, 12), new T.MeshStandardMaterial({ color: '#ffe27a', emissive: '#ffb52b', roughness: .3 }), false); table.add(o); return o; }); });
+    // Bumper: Körper, Ring und leuchtende Kappe
+    sim.bumps.forEach((b, k) => { const g = new T.Group(), body = mesh(new T.CylinderGeometry(b.r * .62, b.r * .7, 34, 30), new T.MeshPhysicalMaterial({ color: '#fff7e6', roughness: .3, clearcoat: 1 })), ring = mesh(new T.TorusGeometry(b.r * .9, 5, 10, 40), chrome), cap = mesh(new T.CylinderGeometry(b.r * .8, b.r, 13, 34), new T.MeshPhysicalMaterial({ color: RAIN[k % 6], emissive: RAIN[k % 6], emissiveIntensity: .25, roughness: .25, clearcoat: 1 })), mark = new T.Mesh(new T.CircleGeometry(b.r * .72, 30), new T.MeshStandardMaterial({ roughness: .4, transparent: true, map: tex(128, 128, c => { c.fillStyle = '#fff'; star(c, 64, 66, 54); }) })); ring.rotation.x = Math.PI / 2; ring.position.y = 14; body.position.y = 17; cap.position.y = 40; mark.rotation.x = -Math.PI / 2; mark.position.y = 47.5; g.add(body, ring, cap, mark); g.cap = cap; g.ring = ring; g.position.set(b.x, 0, b.y); table.add(g); dyn.bumps.push(g); });
+    for (const l of sim.lamps) { const o = mesh(new T.CylinderGeometry(15, 15, 3, 24), new T.MeshStandardMaterial({ color: '#cbb98f', roughness: .3 }), false); o.position.set(l.x, 1, l.y); table.add(o); dyn.lamps.push(o); }
+    if (sim.boss) { const g = dyn.boss = new T.Group(), r = sim.boss.r, skin = g.skin = new T.MeshPhysicalMaterial({ color: '#4b3a78', emissive: '#ffffff', emissiveIntensity: 0, roughness: .35, metalness: .4, clearcoat: 1 }), head = mesh(new T.SphereGeometry(r, 40, 28), skin); head.scale.y = .8; head.position.y = 34; g.add(head); const eye = new T.MeshStandardMaterial({ color: '#ff3b2f', emissive: '#ff2a1a', emissiveIntensity: 2.2 }), white = new T.MeshStandardMaterial({ color: '#fff', roughness: .3 });
+      for (const m of [-1, 1]) { const e = mesh(new T.SphereGeometry(15, 18, 12), eye, false); e.scale.set(1.3, .8, .8); e.position.set(m * 27, 78, 34); e.rotation.z = m * .35; g.add(e); const h = mesh(new T.CylinderGeometry(0, 15, 62, 16), gold); h.position.set(m * 58, 92, -20); h.rotation.z = -m * .6; g.add(h); } for (let i = 0; i < 5; i++) { const z = mesh(new T.CylinderGeometry(6, 0, 20, 8), white, false); z.position.set(-30 + i * 15, 56, 63 - Math.abs(i - 2) * 4); z.rotation.x = -.5; g.add(z); } table.add(g); }
+  }
+  function updatePin(sim, dt) {
+    const A = sim.table; V.flash = V.flash.filter(f => (f.l -= dt * 1.4) > 0);
+    sim.pl.forEach((p, i) => {
+      const s = A.seats[i]; dyn.flips[i].forEach((g, k) => { g.visible = p.alive; const m = k ? -1 : 1, x = m * Math.cos(p.a[k]), h = Math.sin(p.a[k]); g.rotation.y = -Math.atan2(s.r.y * x - s.o.y * h, s.r.x * x - s.o.x * h); g.rub.color.set(p.stun > 0 ? '#4fc8ff' : '#c8161d'); });
+      dyn.shut[i].visible = !p.alive || p.act > 0 && p.c.id === 'retter'; const n = Math.max(sim.lives, p.lives); dyn.lives[i].forEach((o, k) => { o.visible = k < n; const q = s.at((k - (n - 1) / 2) * 25, -52); o.position.set(q.x, 40, q.y); const lit = k < p.lives; o.material.emissiveIntensity = lit ? 1 : 0; o.material.color.set(lit ? '#ffe27a' : '#2a0a10'); });
+    });
+    dyn.bumps.forEach((g, k) => { const h = V.lit[k] = (V.lit[k] || 0) * Math.exp(-9 * dt); g.cap.material.emissiveIntensity = .25 + h * 2.4; g.ring.position.y = 14 - h * 9; g.scale.setScalar(1 + h * .07); });
+    sim.lamps.forEach((l, k) => { const m = dyn.lamps[k].material, c = l.own < 0 ? '#cbb98f' : COL[l.own]; m.color.set(c); m.emissive.set(c); m.emissiveIntensity = l.own < 0 ? 0 : 1; });
+    if (sim.boss) { const b = sim.boss, h = V.boss = V.boss * Math.exp(-9 * dt); dyn.boss.position.set(b.x, Math.sin(sim.t * 3) * 4, b.y); dyn.boss.rotation.y = -V.rot * -1 + Math.sin(sim.t * 1.3) * .25; dyn.boss.scale.setScalar(1 + h * .1); dyn.boss.skin.emissiveIntensity = h * .7; dyn.boss.skin.color.set(b.hp < b.max * .35 ? '#8a2436' : '#4b3a78'); }
+  }
+  function ball() { const g = new T.Group(), m = new T.MeshStandardMaterial({ color: '#f6fafc', metalness: .7, roughness: .1, transparent: true, emissive: '#ff5a10', emissiveIntensity: 0, envMapIntensity: 2.2 }), o = mesh(new T.SphereGeometry(1, 30, 22), m); o.position.y = 1; g.add(o); g.mat = m; g.mark = { material: {} }; table.add(g); return g; }
   function build(sim) {
+    clearProps(); if (sim.opts.map === 5) church();
     const TH = THEME[sim.opts.map] || THEME[0]; floorMesh.material = floorOf(sim.opts.map || 0); spot.color.set(TH.lamp); S.background.set(TH.bg[1]);
     if (table) { world.remove(table); table.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); }
     table = new T.Group(); world.add(table); const A = sim.arena, out = d => A.edges.map(e => { const p = A.edges[(A.edges.indexOf(e) + A.edges.length - 1) % A.edges.length], n = { x: e.n.x + p.n.x, y: e.n.y + p.n.y }, l = d / (1 + e.n.x * p.n.x + e.n.y * p.n.y); return { x: e.a.x - n.x * l, y: e.a.y - n.y * l }; });
@@ -96,6 +143,8 @@ const View3D = (() => {
     });
     for (let i = 0; i < 3; i++) { const o = new T.Group(), m = mesh(new T.CylinderGeometry(40, 40, 34, 36), new T.MeshPhysicalMaterial({ color: '#ff3d7a', emissive: '#ff3d7a', emissiveIntensity: .35, roughness: .25, clearcoat: 1 })), c = mesh(new T.CylinderGeometry(24, 40, 12, 36), alu); m.position.y = 17; c.position.y = 40; o.add(m, c); table.add(o); dyn.pegs.push(o); }
     dyn.swirl = new T.Group(); for (let i = 0; i < 4; i++) { const w = new T.Mesh(new T.RingGeometry(130 + i * 95, 142 + i * 95, 60, 1, i * 1.3, 4.2), new T.MeshBasicMaterial({ color: '#2f9fe0', transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false })); w.rotation.x = -Math.PI / 2; w.position.y = 1.2 + i * .1; dyn.swirl.add(w); } table.add(dyn.swirl);
+    // Steinsäulen der Kathedrale
+    const stone = new T.MeshStandardMaterial({ color: '#c9bfab', roughness: .8 }); for (const b of sim.pillars()) { const g = new T.Group(), c = mesh(new T.CylinderGeometry(b.r * .72, b.r * .72, 90, 10), stone), f = mesh(new T.CylinderGeometry(b.r * .85, b.r, 18, 8), stone), k = mesh(new T.CylinderGeometry(b.r * 1.05, b.r * .75, 16, 8), stone), t = mesh(new T.CylinderGeometry(0, b.r * .8, 44, 8), new T.MeshStandardMaterial({ color: '#d9a437', metalness: 1, roughness: .3 })); c.position.y = 45; f.position.y = 9; k.position.y = 92; t.position.y = 122; g.add(c, f, k, t); g.position.set(b.x, 0, b.y); table.add(g); }
     // Schläger
     sim.pl.forEach((p, i) => dyn.mallets.push(mallet(p, i)));
   }
@@ -119,7 +168,7 @@ const View3D = (() => {
 
   // Kamera: so nah wie möglich, aber der ganze Tisch bleibt im Bild
   function frame(sim, me, menu) {
-    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2) * hd, key = [w, h, d, sim.n, sim.size, me, menu].join(); if (key === state.view) return; state.view = key;
+    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2) * hd, key = [w, h, d, !!sim.pin, sim.n, sim.size, me, menu].join(); if (key === state.view) return; state.view = key;
     R.setPixelRatio(d); R.setSize(w, h, false); const od = Math.min(devicePixelRatio || 1, 2); over.width = w * od; over.height = h * od; state.od = od;
     V.rot = -me * 2 * Math.PI / sim.n; world.rotation.y = -V.rot; const c = Math.cos(V.rot), s = Math.sin(V.rot);
     const top = menu ? 0 : 58, H = menu ? Math.max(200, document.querySelector('#home>div').getBoundingClientRect().top) : h - top - 6, tilt = w / H < .9 ? 1.16 : 1.0;
@@ -139,11 +188,13 @@ const View3D = (() => {
   function draw(sim, me, dt, menu) {
     // Zu langsam? Dann schrittweise mit weniger Pixeln rechnen
     if (dt > .026 && !document.hidden) { if (++slow > 45 && hd > .5) { hd -= .15; slow = 0; } } else slow = Math.max(0, slow - .5);
-    const key = [sim.n, sim.size, sim.lives, sim.opts.map].join() + sim.pl.map(p => p.char + '' + p.look.m).join(); if (state.key !== key) { build(sim); state.key = key; state.alive = sim.pl.map(p => +p.alive).join(); if (state.alive.includes('0')) reskin(sim); } state.sim = sim;
-    const alive = sim.pl.map(p => +p.alive).join(); if (alive !== state.alive) { state.alive = alive; reskin(sim); }
+    const key = [!!sim.pin, sim.coop, sim.n, sim.size, sim.lives, sim.opts.map].join() + sim.pl.map(p => p.char + '' + p.look.m).join(); if (state.key !== key) { (sim.pin ? buildPin : build)(sim); state.key = key; state.alive = sim.pl.map(p => +p.alive).join(); if (state.alive.includes('0') && !sim.pin) reskin(sim); } state.sim = sim;
+    const alive = sim.pl.map(p => +p.alive).join(); if (alive !== state.alive) { state.alive = alive; if (!sim.pin) reskin(sim); }
     frame(sim, me, menu); world.updateMatrixWorld();
     const ease = Math.exp(-14 * dt), now = sim.t, cold = sim.pl.some(p => p.alive && p.c.id === 'frost' && p.act > 0), ghost = sim.fx('geist') ? .04 + .96 * Math.max(0, Math.sin(now * 3.2)) : 1;
     V.shake *= Math.exp(-9 * dt); const sh = calm || menu ? 0 : V.shake * .6; cam.setViewOffset(innerWidth, innerHeight, state.off[0] + (Math.random() - .5) * sh, state.off[1] + (Math.random() - .5) * sh, innerWidth, innerHeight);
+    if (props) props.flames.forEach((l, i) => { const f = .85 + Math.sin(TT() * (9 + i * 1.7)) * .1 + Math.random() * .08; if (l.isPointLight) l.intensity = 700 * f; else l.scale.set(f, 2 * f, f); });
+    if (sim.pin) updatePin(sim, dt); else {
     dyn.ice.color.set(sim.fx('eis') || cold ? '#b9e4ff' : '#fff'); dyn.ice.roughness = sim.fx('eis') ? .06 : .32;
     dyn.swirl.visible = sim.fx('strudel'); dyn.swirl.children.forEach((o, i) => o.rotation.z = -now * (3 - i * .4));
     const pegs = sim.bumpers(); dyn.pegs.forEach((o, i) => { o.visible = !!pegs[i]; if (pegs[i]) o.position.set(pegs[i].x, 0, pegs[i].y); });
@@ -160,12 +211,13 @@ const View3D = (() => {
       const g = dyn.mallets[i]; g.visible = p.alive; if (!p.alive) return; p.ox = (p.ox || 0) * ease; p.oy = (p.oy || 0) * ease; g.position.set(p.x + p.ox, 1, p.y + p.oy); g.scale.setScalar(p.r); g.top.rotation.z = V.rot; if (p.look.m === 5) g.deco.rotation.y = calm ? 0 : TT();
       const act = p.act > 0, hot = act && (p.char === 1 || p.char === 2 || p.char === 6), blue = act && p.char === 0; g.halo.visible = act || p.cd <= 0; g.halo.material.color.set(hot ? '#ff6a10' : blue ? '#38c8ff' : act ? '#ffffff' : COL[i]); g.halo.scale.setScalar(act && p.char === 5 ? 1 + (TT() * 1.6 % 1) * 2.2 : 1); g.halo.material.opacity = act ? .75 + .25 * Math.sin(TT() * 14) : .4;
     });
+    }
     // Pucks und Spuren
-    while (dyn.pucks.length < sim.pucks.length) dyn.pucks.push(puck()); let n = 0, burning = null; const M = new T.Matrix4(), C = new T.Color();
+    while (dyn.pucks.length < sim.pucks.length) dyn.pucks.push(sim.pin ? ball() : puck()); let n = 0, burning = null; const M = new T.Matrix4(), C = new T.Color();
     dyn.pucks.forEach((g, i) => {
       const q = sim.pucks[i]; g.visible = !!q; if (!q) return; q.ox = (q.ox || 0) * ease; q.oy = (q.oy || 0) * ease; const x = q.x + q.ox, y = q.y + q.oy, hot = q.fire > 0, zap = q.zap > 0; if (hot || zap) burning = { x, y, zap };
-      g.position.set(x, 1.5, y); g.rotation.y = -q.a; g.scale.setScalar(q.r); g.mat.opacity = ghost; g.mark.material.opacity = ghost; g.children[0].castShadow = ghost > .4; g.mat.emissive.set(zap ? '#2fb8ff' : '#ff5a10'); g.mat.emissiveIntensity = hot ? 2.4 : zap ? 1.5 : 0; g.mat.color.set(cold ? '#7fc6ee' : PUCKCOL[sim.opts.puck || 0]);
-      q.trail = q.trail || []; q.trail.push(x, y); if (q.trail.length > 40) q.trail.splice(0, 2); const t = q.trail, st = hot ? 9 : zap ? 8 : sim.pl[q.last]?.look.t || 0, c = q.last >= 0 ? q.last : 5, v = Math.hypot(q.vx, q.vy);
+      g.position.set(x, 1.5, y); g.rotation.y = -q.a; g.scale.setScalar(q.r); g.mat.opacity = ghost; g.mark.material.opacity = ghost; g.children[0].castShadow = ghost > .4; g.mat.emissive.set(zap ? '#2fb8ff' : '#ff5a10'); g.mat.emissiveIntensity = hot ? 2.4 : zap ? 1.5 : 0; g.mat.color.set(sim.pin ? '#f6fafc' : cold ? '#7fc6ee' : PUCKCOL[sim.opts.puck || 0]);
+      q.trail = q.trail || []; q.trail.push(x, y); if (q.trail.length > 40) q.trail.splice(0, 2); const t = q.trail, st = hot ? 9 : zap ? 8 : sim.pl[q.last]?.look.t || 0, c = q.last >= 0 ? q.last : COL.length, v = Math.hypot(q.vx, q.vy);
       if (ghost > .5 && v > 250) trailParts(q, x, y, c, st);
       if (v > 350 && ghost > .3) for (let k = 2; k < t.length - 4 && n < MAXT; k += 2) { const f = k / t.length, r = q.r * .85 * f; M.makeScale(r, 1, r); M.setPosition(t[k], .8 + f * .3, t[k + 1]); trails.setMatrixAt(n, M); C.set(hot ? '#ff7a1a' : zap ? '#5fd4ff' : st === 3 ? RAIN[(k >> 1) % 6] : COL[c] || '#8fb6c4'); trails.setColorAt(n++, C); }
     });
@@ -185,7 +237,7 @@ const View3D = (() => {
   function overlay(sim, me, dt, menu) {
     const g = over.getContext('2d'); g.setTransform(state.od, 0, 0, state.od, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); if (menu) { V.pop = []; V.waves = []; V.floats = []; return; }
     const a = px(-300, 0), b = px(300, 0), u = Math.hypot(b.x - a.x, b.y - a.y) / 600, write = (s, p, size, col) => { g.font = `italic 800 ${size}px Exo,system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = Math.max(3, size * .16); g.strokeStyle = '#06262bcc'; g.strokeText(s, p.x, p.y); g.fillStyle = col; g.fillText(s, p.x, p.y); };
-    sim.pl.forEach((p, i) => { const e = sim.arena.sides[i], q = at(e, 0, RAIL + 24); if (p.alive) write(p.name, px(q.x, q.y, TOP), Math.max(11, 30 * u), COL[i]); });
+    sim.pl.forEach((p, i) => { const e = sim.arena.sides[i], q = at(e, 0, sim.pin ? 112 : RAIL + 24); if (p.alive) write(p.name, px(q.x, q.y, TOP), Math.max(11, 30 * u), COL[i]); });
     V.waves = V.waves.filter(w => { w.l -= dt * 1.3; if (w.l <= 0) return false; if (w.l < 1) { g.globalAlpha = w.l * .8; g.strokeStyle = '#fff'; g.lineWidth = 22 * w.l * u; g.beginPath(); for (let k = 0; k <= 40; k++) { const q = px(w.x + Math.cos(k * .15708) * (1 - w.l) * 750, w.y + Math.sin(k * .15708) * (1 - w.l) * 750, 4); k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); } g.stroke(); g.globalAlpha = 1; } return true; });
     const mid = px(0, 0), z = sim.size * u;
     if (sim.evt?.w > 0) { write(EVENTS[sim.evt.i].name, mid, 74 * z, '#fff'); write('in ' + Math.ceil(sim.evt.w), { x: mid.x, y: mid.y + 74 * z }, 58 * z, '#ffd93b'); }
