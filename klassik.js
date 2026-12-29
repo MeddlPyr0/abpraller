@@ -80,10 +80,10 @@ const Klassik = (() => {
 
   /* Ablauf */
   async function open() {
-    cam = store.get('flipkam', 0);    G.playing = false; active = true; document.body.dataset.game = 'flip'; setup(); show('fstart'); E('flipper').hidden = false; for (const i of ['c', 'c3', 'o']) E(i).style.visibility = 'hidden'; g = null; lists(); E('fGo').disabled = true; E('fGo').textContent = 'Lädt …'; sound(); try { await document.fonts.load('8px Silkscreen'); } catch { }
+    cam = store.get('flipkam2', 1);    G.playing = false; active = true; document.body.dataset.game = 'flip'; setup(); show('fstart'); E('flipper').hidden = false; for (const i of ['c', 'c3', 'o']) E(i).style.visibility = 'hidden'; g = null; lists(); E('fGo').disabled = true; E('fGo').textContent = 'Lädt …'; sound(); try { await document.fonts.load('8px Silkscreen'); } catch { }
     if (!await F3D.load()) { E('fGo').textContent = 'Dieser Flipper braucht 3D, das geht hier leider nicht'; return; } E('fGo').disabled = false; E('fGo').textContent = 'Kugel einwerfen'; g = new Flipper(); g.phase = 'ready'; g.balls = []; g.ev = [];
   }
-  function close() { active = false; g = null; paused = false; E('flipper').hidden = true; for (const i of ['c', 'c3', 'o']) E(i).style.visibility = ''; E('fui').hidden = E('fpause').hidden = true; setGame(G.game); hub(); }
+  function close() { active = false; g = null; paused = false; E('flipper').hidden = true; for (const i of ['c', 'c3', 'o']) E(i).style.visibility = ''; E('fui').hidden = E('fpause').hidden = true; setGame(G.game); hub(); show('pins'); }
   function start() { sound(); g = new Flipper(); shown = 0; over = false; q = []; cur = null; bonusT = 0; nextNote = 0; step = 0; hold.clear(); show(null); E('hud').hidden = true; E('fui').hidden = false; cv.style.cursor = ''; paused = false; play('thunder', .7); say('Glockenturm', '', { art: 'bats', t: 1.6, pr: 3 }); if (touch && !store.get('fliphilfe', 0)) { store.set('fliphilfe', 1); msg('Links und rechts tippen für die Flipper. Den roten Knopf ziehen zum Abschießen.'); } }
   const touch = matchMedia('(pointer:coarse)').matches;
   function end() {
@@ -100,7 +100,7 @@ const Klassik = (() => {
   addEventListener('keydown', e => { if (!inGame()) return; const c = e.code; if (/^(Arrow|Space|Enter)/.test(c)) e.preventDefault(); if (e.repeat) return; if (c === 'KeyP' || c === 'Escape') return pause(!paused); if (c === 'ArrowLeft' || c === 'KeyA' || c === 'ShiftLeft') press(0, 1); if (c === 'ArrowRight' || c === 'KeyD' || c === 'ShiftRight') press(1, 1); if (c === 'Space' || c === 'ArrowDown' || c === 'Enter') { plunge(1); if (g.phase === 'bonus') bonusT = Math.min(bonusT, .1); } if (!paused) { if (c === 'KeyQ') g.nudge(1); if (c === 'KeyE') g.nudge(-1); if (c === 'KeyW' || c === 'ArrowUp') g.nudge(0, -1); } if (c === 'KeyC') flipCam(); });
   addEventListener('keyup', e => { if (!active || !g) return; const c = e.code; if (c === 'ArrowLeft' || c === 'KeyA' || c === 'ShiftLeft') press(0, 0); if (c === 'ArrowRight' || c === 'KeyD' || c === 'ShiftRight') press(1, 0); if (c === 'Space' || c === 'ArrowDown' || c === 'Enter') plunge(0); });
   addEventListener('blur', () => { if (inGame()) { press(0, 0); press(1, 0); plunge(0); } }); document.addEventListener('visibilitychange', () => { if (document.hidden && inGame()) pause(true); });
-  const flipCam = () => { cam = cam ? 0 : 1; store.set('flipkam', cam); labels(); };
+  const flipCam = () => { cam = cam ? 0 : 1; store.set('flipkam2', cam); labels(); };
   function wire() {
     const z = E('fui'); z.addEventListener('contextmenu', e => e.preventDefault());
     z.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; sound(); if (e.pointerType === 'mouse') return; e.preventDefault(); const k = e.clientX < innerWidth / 2 ? 0 : 1; hold.set(e.pointerId, k); press(k, 1); });

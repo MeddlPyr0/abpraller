@@ -53,7 +53,7 @@ small{font-size:13px;font-weight:500;opacity:.8}
 body[data-game=pin]{--bg:#2a070e;--panel:#5a121d;--line:#8a2a36;--ink:#fff3da;--dim:#e6b9a4;--hot:#ffc23b}
 body[data-game=pin] h1,body[data-game=pin] h2,body[data-game=pin] .big{font-family:Bungee,Exo,sans-serif;font-style:normal;font-weight:400;letter-spacing:0}body[data-game=pin] h1{font-size:clamp(44px,12vw,76px);color:#ffc23b}body[data-game=pin] h2{font-size:26px}
 body[data-game=pin] button{border-radius:8px}body[data-game=pin] #sk{border-radius:50%}body[data-game=pin] .air,body:not([data-game=pin]) .pin{display:none!important}
-#hub{background:#17131f;--bg:#17131f}#hub h1{font:800 italic clamp(46px,13vw,76px)/1 Exo;color:#fff}#hub p{color:#c3bcd3}
+#hub,#pins{background:#17131f;--bg:#17131f}#pinsBack{background:#2b2438;color:#fff}#pins p{color:#c3bcd3}#hub h1,#pins h1{font:800 italic clamp(46px,13vw,76px)/1 Exo;color:#fff}#hub p{color:#c3bcd3}
 .tile{position:relative;height:clamp(150px,25vh,210px);padding:0;overflow:hidden;border-radius:18px!important;text-align:left}.tile canvas{width:100%;height:100%;object-fit:cover}.tile span{position:absolute;inset:auto 0 0;padding:38px 16px 12px;background:linear-gradient(#0000,#000c);color:#fff}.tile b{display:block;font:800 italic 28px/1.1 Exo}.tile[data-game=pin] b{font:400 24px/1.1 Bungee,Exo;color:#ffc23b}
 #boss{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;width:min(340px,calc(100vw - 130px));height:38px;border-radius:10px;background:var(--panel);overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 12px;pointer-events:none;font-size:15px}#boss i{position:absolute;inset:0 auto 0 0;width:var(--hp);background:#d6303c;transition:width .15s}#boss b{position:relative}
 @font-face{font-family:Pirata;src:url(lib/pirata-one-latin-400-normal.woff2)}@font-face{font-family:Silkscreen;font-weight:400;src:url(lib/silkscreen-latin-400-normal.woff2)}@font-face{font-family:Silkscreen;font-weight:700;src:url(lib/silkscreen-latin-700-normal.woff2)}
@@ -73,11 +73,16 @@ body[data-game=acker]{--bg:#fff4d6;--panel:#ffd98a;--line:#e8b85a;--ink:#2b1d3a;
 <canvas id="c3" hidden></canvas><canvas id="c"></canvas><canvas id="o" hidden></canvas>
 <section id="hub" class="scr"><div>
   <h1>Spielhalle</h1><p>Such dir ein Spiel aus. Level, Name und Online-Räume gelten überall.</p>
-  <button class="tile" data-game="flip"><canvas id="pFlip" width="1040" height="460"></canvas><span><b>Glockenturm</b><small>Klassischer Flipper für dich allein, mit Missionen und Multiball</small></span></button>
   <button class="tile" data-game="acker"><canvas id="pAcker" width="1040" height="460"></canvas><span><b>Ackeralarm</b><small>Aliens abschießen und Zieltraining, 1 bis 9 Spieler reihum</small></span></button>
   <button class="tile" data-game="air"><canvas id="pAir" width="960" height="420"></canvas><span><b>Airhockey</b><small>1 bis 6 Spieler, auch als Party</small></span></button>
-  <button class="tile" data-game="pin"><canvas id="pPin" width="960" height="420"></canvas><span><b>Pinball</b><small>1 bis 6 Spieler, gegeneinander oder Koop</small></span></button>
+  <button class="tile" data-game="pinball"><canvas id="pPin" width="960" height="420"></canvas><span><b>Pinball</b><small>Klassisch allein oder mit bis zu 6 Spielern</small></span></button>
   <p>Als Nächstes geplant: Minigolf, Tischkicker und Bowling.</p>
+</div></section>
+<section id="pins" class="scr" hidden><div>
+  <h1>Pinball</h1><p>Welcher Tisch darf es sein?</p>
+  <button class="tile" data-game="flip"><canvas id="pFlip" width="1040" height="460"></canvas><span><b>Glockenturm</b><small>Klassischer Flipper für dich allein, mit Missionen und Multiball</small></span></button>
+  <button class="tile" data-game="pin"><canvas id="pPin2" width="960" height="420"></canvas><span><b>Mehrspieler</b><small>1 bis 6 Spieler, gegeneinander, als Party oder Koop</small></span></button>
+  <button id="pinsBack">Andere Spiele</button>
 </div></section>
 <section id="home" class="scr" hidden><div>
   <h1 id="gTitle">Abpraller</h1><p id="gText"></p>

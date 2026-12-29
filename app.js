@@ -49,7 +49,7 @@ $('looks').onclick = e => { const b = e.target.closest('button'); if (!b || b.di
 G.q = clamp(store.get('gegner', 4) | 0, 1, 5);
 function setGame(k) { if (!GAMES[k]) return; G.game = k; store.set('spiel', k); document.body.dataset.game = k; $('gTitle').textContent = GM().title; $('gText').textContent = GM().text; }
 function hub() { leave(); demo(); show('hub'); }
-$('hub').onclick = e => { const b = e.target.closest('[data-game]'); if (!b) return; audio(); snd('uiclick'); if (b.dataset.game === 'flip') return Klassik.open(); if (b.dataset.game === 'acker') return Acker.open(); setGame(b.dataset.game); home(); }; $('bGames').onclick = hub;
+$('hub').onclick = $('pins').onclick = e => { const b = e.target.closest('.tile'); if (!b) return; audio(); snd('uiclick'); if (b.dataset.game === 'pinball') return show('pins'); if (b.dataset.game === 'flip') return Klassik.open(); if (b.dataset.game === 'acker') return Acker.open(); setGame(b.dataset.game); home(); }; $('bGames').onclick = () => { hub(); if (isPin()) show('pins'); }; $('pinsBack').onclick = hub;
 function quick() { const L = levelOf(progress().xp); $('bRank').textContent = `Level ${L.l} und Rang`; $('segM').innerHTML = GM().modes.map((n, i) => `<button data-v="${i}" aria-pressed="${(isPin() ? G.pm : G.party) === i}">${n}</button>`).join(''); $('qLab').textContent = isPin() && G.pm === 2 ? 'Mitspieler' : 'Gegner'; $('bQuick').textContent = isPin() && G.pm === 2 ? 'Mit Bots gegen den Boss' : 'Schnell gegen Bots'; $('segQ').innerHTML = [1, 2, 3, 4, 5].map(v => `<button data-v="${v}" aria-pressed="${G.q === v}">${v}</button>`).join(''); }
 $('segM').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (isPin()) G.pm = +b.dataset.v; else G.party = +b.dataset.v; saveTable(); quick(); if (isPin()) demo(); };
 $('segQ').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.q = +b.dataset.v; store.set('gegner', G.q); quick(); demo(); }; quick();
@@ -328,7 +328,7 @@ function posters() {
   document.fonts.load('20px Pirata').catch(() => { }).then(() => { const c = $('pFlip'), g = c.getContext('2d'); g.save(); g.scale(c.width / 516, c.width / 516); g.translate(0, -530); flipperArt(g); g.restore(); });
   for (const [id, sim] of [['pAir', new Sim([0, 1, 2, 3, 4].map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true, map: 2 })], ['pPin', new PinSim([0, 1, 2, 0].map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true })]]) {
     for (let i = 0; i < 900; i++) sim.step(); const c = $(id), w = c.width, h = c.height, S = { ...V }, three = V.three; V.three = false; const W = innerWidth, H = innerHeight; draw(sim, 0, .016, false);
-    const A = sim.pin ? 690 * V.k : 860 * V.k, k = Math.max(w, h * 1.25) / (A * 2 * V.dpr); c.getContext('2d').drawImage(cv, V.ox * V.dpr - w / 2 / k, V.oy * V.dpr - h / 2 / k, w / k, h / k, 0, 0, w, h); Object.assign(V, S, { key: '', three });
+    const A = sim.pin ? 690 * V.k : 860 * V.k, k = Math.max(w, h * 1.25) / (A * 2 * V.dpr); c.getContext('2d').drawImage(cv, V.ox * V.dpr - w / 2 / k, V.oy * V.dpr - h / 2 / k, w / k, h / k, 0, 0, w, h); if (sim.pin) $('pPin2').getContext('2d').drawImage(c, 0, 0); Object.assign(V, S, { key: '', three });
   }
 }
 const loop = t => { requestAnimationFrame(loop); tick(t); };
