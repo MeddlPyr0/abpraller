@@ -32,7 +32,7 @@ const okLook = l => { const o = {}; for (const k in LOOKS) o[k] = clamp((l?.[k] 
 // Nach jeder Runde: XP gutschreiben, Aufgaben prüfen
 function earn(r) {
   const p = progress(), before = levelOf(p.xp).l, lines = [], add = (t, v) => { v = Math.round(v); if (v > 0) { p.xp += v; lines.push([t, v]); } };
-  add('Runde gespielt', 20); add('Schaden am Boss', (r.dmg || 0) / 8); add(`Jackpots (${r.jack})`, (r.jack || 0) * 15); add('Gegner hinter dir', r.beaten * 12 * r.hard); add(`Tore (${r.goals})`, r.goals * 5); add(`Bandentore (${r.banks})`, r.banks * 5); add(`Paraden (${r.saves})`, r.saves * 2); add(`Beste Serie: ${r.best} Tore`, r.best > 1 ? r.best * 6 : 0); if (r.win) add('Sieg', 20 * r.hard); if (r.online) add('Online-Bonus', 20);
+  add('Runde gespielt', 20); for (const [t, v] of r.extra || []) add(t, v); add('Schaden am Boss', (r.dmg || 0) / 8); add(`Jackpots (${r.jack})`, (r.jack || 0) * 15); add('Gegner hinter dir', r.beaten * 12 * r.hard); add(`Tore (${r.goals})`, r.goals * 5); add(`Bandentore (${r.banks})`, r.banks * 5); add(`Paraden (${r.saves})`, r.saves * 2); add(`Beste Serie: ${r.best} Tore`, r.best > 1 ? r.best * 6 : 0); if (r.win) add('Sieg', 20 * r.hard); if (r.online) add('Online-Bonus', 20);
   if (!p.used.includes(r.char)) p.used.push(r.char);
   const mb = mastery(p.ch[r.char]); p.ch[r.char] += 15 + r.goals * 3 + (r.win ? 15 : 0); if (mastery(p.ch[r.char]) > mb) add(`${r.charName}: Meisterschaft ${mastery(p.ch[r.char])}`, 60);
   const got = { tore: r.goals, siege: +r.win, spiele: 1, party: +r.party, bande: r.banks, spezial: r.skills, schwer: +(r.win && r.hardBots), fuenf: +(r.n >= 5), dicht: +(r.against <= 1 && r.survived), wechsel: 0 };

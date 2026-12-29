@@ -1,10 +1,16 @@
 # Spielhalle
 
-Kleine Spiele im Browser für bis zu 6 Leute, an einem Gerät oder online. Bisher dabei: Airhockey (Abpraller) und Pinball.
+Kleine Spiele im Browser für bis zu 6 Leute, an einem Gerät oder online. Bisher dabei: der klassische Flipper Glockenturm, Airhockey (Abpraller) und Pinball für mehrere.
 
 **[Jetzt spielen: meddlpyr0.github.io/abpraller](https://meddlpyr0.github.io/abpraller/)**
 
 [![Abpraller auf dem Neon-Tisch](vorschau.jpg)](https://meddlpyr0.github.io/abpraller/)
+
+Glockenturm (allein):
+
+- Klassischer Flipper mit zwei Rampen, Umläufen, Bumpern, Zielbank und Punktmatrix-Anzeige
+- 4 Missionen, Multiball, Jackpots und das Finale um Mitternacht
+- Bestenliste im Browser
 
 Airhockey:
 
@@ -28,6 +34,7 @@ Für alle Spiele:
 
 - `sim.js`: Physik, Regeln, Bots. Werte der Charaktere stehen ganz oben.
 - `pin.js`: Pinball, baut auf `sim.js` auf
+- `flipper.js`, `flipper-art.js`, `flipper3d.js`, `klassik.js`: Glockenturm (Physik und Regeln, Bemalung, 3D, Bedienung und Ton)
 - `progress.js`: Level, Aufgaben, Freischaltungen
 - `view.js`: Grafik und Ton
 - `view3d.js`: 3D-Ansicht mit three.js (gebündelt in `lib/three-teil.min.js`, MIT-Lizenz)
@@ -38,3 +45,10 @@ Für alle Spiele:
     python3 -m http.server 8000
 
 Dann http://localhost:8000 öffnen.
+
+## Fremde Dateien
+
+- Geräusche in `lib/snd`: CC0, von [Kenney](https://kenney.nl), OpenGameArt und Freesound, bezogen über das npm-Paket `game-sound-effects`
+- Umgebungslicht in `lib/hdri`: CC0, aus dem npm-Paket `@pmndrs/assets`
+- Schriften Exo 2, Bungee, Pirata One und Silkscreen: SIL Open Font License
+- three.js und PeerJS: MIT-Lizenz

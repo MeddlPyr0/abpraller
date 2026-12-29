@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Spielhalle</title>
-<meta name="claude:search" content="Kleine Spielhalle im Browser für bis zu 6 Leute, an einem Gerät oder online per Raumcode. Airhockey am Drei- bis Sechseck und Pinball gegeneinander oder zusammen gegen einen Boss. Mit Bots, Fähigkeiten, Party-Events, Level und Rang, in 3D oder 2D.">
+<meta name="claude:search" content="Kleine Spielhalle im Browser für bis zu 6 Leute, an einem Gerät oder online per Raumcode. Dazu ein klassischer gotischer Flipper mit Missionen und Multiball für einen Spieler. Airhockey am Drei- bis Sechseck und Pinball gegeneinander oder zusammen gegen einen Boss. Mit Bots, Fähigkeiten, Party-Events, Level und Rang, in 3D oder 2D.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06262b">
 <style>
@@ -56,10 +56,18 @@ body[data-game=pin] button{border-radius:8px}body[data-game=pin] #sk{border-radi
 #hub{background:#17131f;--bg:#17131f}#hub h1{font:800 italic clamp(46px,13vw,76px)/1 Exo;color:#fff}#hub p{color:#c3bcd3}
 .tile{position:relative;height:clamp(150px,25vh,210px);padding:0;overflow:hidden;border-radius:18px!important;text-align:left}.tile canvas{width:100%;height:100%;object-fit:cover}.tile span{position:absolute;inset:auto 0 0;padding:38px 16px 12px;background:linear-gradient(#0000,#000c);color:#fff}.tile b{display:block;font:800 italic 28px/1.1 Exo}.tile[data-game=pin] b{font:400 24px/1.1 Bungee,Exo;color:#ffc23b}
 #boss{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;width:min(340px,calc(100vw - 130px));height:38px;border-radius:10px;background:var(--panel);overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 12px;pointer-events:none;font-size:15px}#boss i{position:absolute;inset:0 auto 0 0;width:var(--hp);background:#d6303c;transition:width .15s}#boss b{position:relative}
+@font-face{font-family:Pirata;src:url(lib/pirata-one-latin-400-normal.woff2)}@font-face{font-family:Silkscreen;font-weight:400;src:url(lib/silkscreen-latin-400-normal.woff2)}@font-face{font-family:Silkscreen;font-weight:700;src:url(lib/silkscreen-latin-700-normal.woff2)}
+body[data-game=flip]{--bg:#0d0716;--panel:#2a1738;--line:#4b2c5e;--ink:#fff3d8;--dim:#cdb6d8;--hot:#ffb13d}body[data-game=flip] h1,body[data-game=flip] h2,body[data-game=flip] .big{font-family:Pirata,serif;font-style:normal;font-weight:400;letter-spacing:0}body[data-game=flip] h1{font-size:clamp(60px,17vw,104px);color:#ffd77a}body[data-game=flip] h2{font-size:42px}
+.tile[data-game=flip] b{font:400 38px/1 Pirata,serif;color:#ffd77a}.tile[data-game=flip]{height:clamp(170px,29vh,250px)}
+#flipper{position:fixed;inset:0;background:#07050d}#fc{position:absolute;inset:0;width:100%;height:100%}#dmd{position:absolute;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);width:min(calc(100vw - 24px),440px);border-radius:8px;border:4px solid #1c1022;background:#000;box-shadow:0 0 24px #ff7a1833}
+@media(min-aspect-ratio:17/20){#dmd{left:max(16px,env(safe-area-inset-left));top:auto;bottom:20px;transform:none;width:min(29vw,560px)}}
+#fui{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none}#fui button{position:absolute}#fMenu{right:12px;bottom:max(14px,env(safe-area-inset-bottom))}#fPl{right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px);width:112px;min-height:76px;background:#b3122a;line-height:1.15;touch-action:none}#nL{left:12px}#nR{left:66px}#nL,#nR{bottom:max(14px,env(safe-area-inset-bottom));width:46px;padding:0;font-size:24px;opacity:.75;display:none}@media(pointer:coarse){#nL,#nR{display:block}}@media(min-aspect-ratio:17/20){#fMenu{bottom:auto;top:14px}#fPl{bottom:20px}}
+#fstart{background:linear-gradient(#0d071640,#0d0716e8 34%)}@media(min-aspect-ratio:17/20){#fstart{background:linear-gradient(90deg,#0d0716f5 26%,#0d071600 52%);align-items:flex-start;padding-left:max(4vw,24px)}#fstart>div{max-width:min(420px,34vw)}#fstart h1{font-size:clamp(54px,7vw,104px)}}body[data-game=flip]:has(#fstart:not([hidden])) #dmd,body[data-game=flip]:has(#fover:not([hidden])) #dmd{display:none}#fover{background:#0d0716d8}#fpause{position:fixed;inset:0;background:#0d0716cc;display:grid;place-items:center;padding:20px;z-index:5;overflow:auto}#fpause>div{width:100%;max-width:340px;display:grid;gap:10px;text-align:center}#fstart ol b,#fover ol b{font-variant-numeric:tabular-nums}
 </style></head><body>
 <canvas id="c3" hidden></canvas><canvas id="c"></canvas><canvas id="o" hidden></canvas>
 <section id="hub" class="scr"><div>
   <h1>Spielhalle</h1><p>Such dir ein Spiel aus. Level, Name und Online-Räume gelten überall.</p>
+  <button class="tile" data-game="flip"><canvas id="pFlip" width="1040" height="460"></canvas><span><b>Glockenturm</b><small>Klassischer Flipper für dich allein, mit Missionen und Multiball</small></span></button>
   <button class="tile" data-game="air"><canvas id="pAir" width="960" height="420"></canvas><span><b>Airhockey</b><small>1 bis 6 Spieler, auch als Party</small></span></button>
   <button class="tile" data-game="pin"><canvas id="pPin" width="960" height="420"></canvas><span><b>Pinball</b><small>1 bis 6 Spieler, gegeneinander oder Koop</small></span></button>
   <p>Als Nächstes geplant: Minigolf, Tischkicker und Bowling.</p>
@@ -122,6 +130,17 @@ body[data-game=pin] button{border-radius:8px}body[data-game=pin] #sk{border-radi
   <h2 id="oTitle"></h2><ol id="oList"></ol><p id="oRank"></p>
   <button class="go" id="bAgain">Nochmal</button><button id="bSwap">Charakter, Puck oder Tisch wechseln</button><button data-home>Zum Menü</button><div id="oXp"></div>
 </div></section>
+<div id="flipper" hidden><canvas id="fc"></canvas><canvas id="dmd" aria-label="Anzeige des Flippers"></canvas></div>
+<div id="fui" hidden><button id="fMenu">Pause</button><button id="nL" aria-label="Von links rempeln">›</button><button id="nR" aria-label="Von rechts rempeln">‹</button><button id="fPl" hidden>Halten und loslassen</button></div>
+<section id="fstart" class="scr" hidden><div>
+  <h1>Glockenturm</h1><p>Schieß zwölf Rampen, bis die Uhr Mitternacht schlägt. Dreimal gegen das Kirchentor öffnet die Krypta mit den Missionen, NACHT abräumen bringt den Multiball.</p>
+  <button class="go" id="fGo">Kugel einwerfen</button><ol id="fList"></ol>
+  <p>Flipper: Pfeile links und rechts, A und D oder Maustasten. Abschuss: Leertaste halten. Rempeln: Q, W, E. Kamera: C.</p><button data-fexit>Andere Spiele</button>
+</div></section>
+<section id="fover" class="scr" hidden><div>
+  <h2 id="foTitle"></h2><div class="big" id="foScore" style="font-size:clamp(44px,13vw,72px)"></div><p id="foStats"></p><button class="go" id="fAgain">Noch ein Spiel</button><button data-fexit>Andere Spiele</button><ol id="fList2"></ol><div id="foXp" style="display:grid;gap:4px"></div>
+</div></section>
+<div id="fpause" hidden><div><h2>Pause</h2><button class="go" id="fRes">Weiterspielen</button><button id="fCam"></button><button id="fMus"></button><button id="fSnd"></button><button id="fNew">Neu starten</button><button data-fexit>Spiel verlassen</button></div></div>
 <div id="hud" hidden><button id="bMenu">Pause</button></div>
 <div id="boss" hidden><i></i><b id="bossT"></b><b id="teamT"></b></div>
 <div id="vig" hidden></div>
@@ -129,5 +148,5 @@ body[data-game=pin] button{border-radius:8px}body[data-game=pin] #sk{border-radi
 <div id="ask" hidden><b id="askT"></b><div class="row"><button id="bYes">Ja (J)</button><button id="bNo">Nein (N)</button></div></div>
 <div id="evt" hidden><b></b><span></span></div>
 <button id="sk" hidden><span></span></button><div id="msg" role="status" hidden></div>
-<script src="lib/peerjs.min.js"></script><script src="sim.js?v=9"></script><script src="pin.js?v=9"></script><script src="progress.js?v=9"></script><script src="view.js?v=9"></script><script src="view3d.js?v=9"></script><script src="app.js?v=9"></script>
+<script src="lib/peerjs.min.js"></script><script src="sim.js?v=10"></script><script src="pin.js?v=10"></script><script src="progress.js?v=10"></script><script src="view.js?v=10"></script><script src="view3d.js?v=10"></script><script src="flipper.js?v=10"></script><script src="flipper-art.js?v=10"></script><script src="flipper3d.js?v=10"></script><script src="klassik.js?v=10"></script><script src="app.js?v=10"></script>
 </body></html>
