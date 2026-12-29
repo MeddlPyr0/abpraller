@@ -49,7 +49,7 @@ $('looks').onclick = e => { const b = e.target.closest('button'); if (!b || b.di
 G.q = clamp(store.get('gegner', 4) | 0, 1, 5);
 function setGame(k) { if (!GAMES[k]) return; G.game = k; store.set('spiel', k); document.body.dataset.game = k; $('gTitle').textContent = GM().title; $('gText').textContent = GM().text; }
 function hub() { leave(); demo(); show('hub'); }
-$('hub').onclick = e => { const b = e.target.closest('[data-game]'); if (!b) return; audio(); snd('uiclick'); if (b.dataset.game === 'flip') return Klassik.open(); setGame(b.dataset.game); home(); }; $('bGames').onclick = hub;
+$('hub').onclick = e => { const b = e.target.closest('[data-game]'); if (!b) return; audio(); snd('uiclick'); if (b.dataset.game === 'flip') return Klassik.open(); if (b.dataset.game === 'acker') return Acker.open(); setGame(b.dataset.game); home(); }; $('bGames').onclick = hub;
 function quick() { const L = levelOf(progress().xp); $('bRank').textContent = `Level ${L.l} und Rang`; $('segM').innerHTML = GM().modes.map((n, i) => `<button data-v="${i}" aria-pressed="${(isPin() ? G.pm : G.party) === i}">${n}</button>`).join(''); $('qLab').textContent = isPin() && G.pm === 2 ? 'Mitspieler' : 'Gegner'; $('bQuick').textContent = isPin() && G.pm === 2 ? 'Mit Bots gegen den Boss' : 'Schnell gegen Bots'; $('segQ').innerHTML = [1, 2, 3, 4, 5].map(v => `<button data-v="${v}" aria-pressed="${G.q === v}">${v}</button>`).join(''); }
 $('segM').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (isPin()) G.pm = +b.dataset.v; else G.party = +b.dataset.v; saveTable(); quick(); if (isPin()) demo(); };
 $('segQ').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.q = +b.dataset.v; store.set('gegner', G.q); quick(); demo(); }; quick();
@@ -242,7 +242,7 @@ function sticks() {
 }
 
 /* Online: direkte Verbindung über WebRTC, der Gastgeber rechnet */
-const Q = new URLSearchParams(location.search), PRE = 'abpraller-v10-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const Q = new URLSearchParams(location.search), PRE = 'abpraller-v11-', AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const netOk = !/claude/.test(location.hostname) && 'RTCPeerConnection' in window && typeof Peer !== 'undefined' && !window.claude;
 const peerOpt = Q.get('peer') ? { host: 'localhost', port: +Q.get('peer'), path: '/', secure: false } : {};
 const cast = o => { for (const c of G.conns.values()) if (c.open) c.send(o); };
@@ -293,7 +293,7 @@ $('bLink').onclick = () => { const u = location.origin + location.pathname + '?r
 function count(ev) { const S = G.stat; for (const e of ev) { if (e[0] === 'goal') { if (e[3] === G.me) S.against++; else if (e[4] === G.me) { S.goals++; if (e[5]) S.banks++; S.best = Math.max(S.best, ++S.run); } if (e[3] === G.me) S.run = 0; } if (e[0] === 'save' && e[3] === G.me) S.saves++; if (e[0] === 'boss' && e[4] === G.me) S.dmg += e[3]; if (e[0] === 'jack' && e[3] === G.me) S.jack++; if (e[0] === 'skill' && e[3] === G.me) S.skills++; } }
 let last = performance.now(), netT = 0, seq = 0, evq = [];
 function tick(now) {
-  const dt = Math.min(.1, (now - last) / 1000); last = now; if (Klassik.active) return Klassik.frame(dt); const s = G.sim;
+  const dt = Math.min(.1, (now - last) / 1000); last = now; if (Klassik.active) return Klassik.frame(dt); if (Acker.active) return Acker.frame(dt); const s = G.sim;
   if (G.playing) isPin() ? flippers(dt) : sticks(); G.slow = Math.max(0, G.slow - dt); G.acc += G.paused ? 0 : dt * (G.slow > 0 ? .25 : 1);
   if (G.vote && !G.paused && (G.vote.t -= dt) < 0) noPause();
   const steps = Math.floor(G.acc / STEP + 1e-9);
@@ -324,6 +324,7 @@ function tick(now) {
 }
 // Bilder der Spielauswahl: ein echter Spielstand, einmal gemalt
 function posters() {
+  Acker.poster($('pAcker'));
   document.fonts.load('20px Pirata').catch(() => { }).then(() => { const c = $('pFlip'), g = c.getContext('2d'); g.save(); g.scale(c.width / 516, c.width / 516); g.translate(0, -530); flipperArt(g); g.restore(); });
   for (const [id, sim] of [['pAir', new Sim([0, 1, 2, 3, 4].map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true, map: 2 })], ['pPin', new PinSim([0, 1, 2, 0].map(i => ({ name: '', char: i, bot: 1 })), 5, { demo: true })]]) {
     for (let i = 0; i < 900; i++) sim.step(); const c = $(id), w = c.width, h = c.height, S = { ...V }, three = V.three; V.three = false; const W = innerWidth, H = innerHeight; draw(sim, 0, .016, false);
@@ -335,5 +336,5 @@ const loop = t => { requestAnimationFrame(loop); tick(t); };
 setInterval(() => { if (document.hidden && G.mode === 'host' && G.playing) tick(performance.now()); }, 50);
 // Lebenszeichen: Wer 8 Sekunden still ist, wird durch einen Bot ersetzt
 setInterval(() => { if (G.mode === 'guest' && G.up?.open) G.up.send({ m: 'ping' }); if (G.mode === 'host') for (const c of [...G.conns.values()]) if (Date.now() - c.seen > 8000) { c.gone(); c.close(); } }, 1000);
-setGame(G.game); if (Q.get('raum')) home(); else hub(); posters(); Klassik.wire(); requestAnimationFrame(loop); document.fonts?.ready.then(() => V.key = '');
+setGame(G.game); if (Q.get('raum')) home(); else hub(); posters(); Klassik.wire(); Acker.wire(); requestAnimationFrame(loop); document.fonts?.ready.then(() => V.key = '');
 if (Q.get('raum') && netOk) { show('join'); $('iCode').value = Q.get('raum').slice(0, 4); join(Q.get('raum')); }

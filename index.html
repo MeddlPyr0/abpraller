@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Spielhalle</title>
-<meta name="claude:search" content="Kleine Spielhalle im Browser für bis zu 6 Leute, an einem Gerät oder online per Raumcode. Dazu ein klassischer gotischer Flipper mit Missionen und Multiball für einen Spieler. Airhockey am Drei- bis Sechseck und Pinball gegeneinander oder zusammen gegen einen Boss. Mit Bots, Fähigkeiten, Party-Events, Level und Rang, in 3D oder 2D.">
+<meta name="claude:search" content="Kleine Spielhalle im Browser für bis zu 6 Leute, an einem Gerät oder online per Raumcode. Dazu die Schießbude Ackeralarm mit Zieltraining und ein klassischer gotischer Flipper mit Missionen und Multiball für einen Spieler. Airhockey am Drei- bis Sechseck und Pinball gegeneinander oder zusammen gegen einen Boss. Mit Bots, Fähigkeiten, Party-Events, Level und Rang, in 3D oder 2D.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06262b">
 <style>
@@ -63,11 +63,18 @@ body[data-game=flip]{--bg:#0d0716;--panel:#2a1738;--line:#4b2c5e;--ink:#fff3d8;-
 @media(min-aspect-ratio:17/20){#dmd{left:max(16px,env(safe-area-inset-left));top:auto;bottom:20px;transform:none;width:min(29vw,560px)}}
 #fui{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none}#fui button{position:absolute}#fMenu{right:12px;bottom:max(14px,env(safe-area-inset-bottom))}#fPl{right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px);width:112px;min-height:76px;background:#b3122a;line-height:1.15;touch-action:none}#nL{left:12px}#nR{left:66px}#nL,#nR{bottom:max(14px,env(safe-area-inset-bottom));width:46px;padding:0;font-size:24px;opacity:.75;display:none}@media(pointer:coarse){#nL,#nR{display:block}}@media(min-aspect-ratio:17/20){#fMenu{bottom:auto;top:14px}#fPl{bottom:20px}}
 #fstart{background:linear-gradient(#0d071640,#0d0716e8 34%)}@media(min-aspect-ratio:17/20){#fstart{background:linear-gradient(90deg,#0d0716f5 26%,#0d071600 52%);align-items:flex-start;padding-left:max(4vw,24px)}#fstart>div{max-width:min(420px,34vw)}#fstart h1{font-size:clamp(54px,7vw,104px)}}body[data-game=flip]:has(#fstart:not([hidden])) #dmd,body[data-game=flip]:has(#fover:not([hidden])) #dmd{display:none}#fover{background:#0d0716d8}#fpause{position:fixed;inset:0;background:#0d0716cc;display:grid;place-items:center;padding:20px;z-index:5;overflow:auto}#fpause>div{width:100%;max-width:340px;display:grid;gap:10px;text-align:center}#fstart ol b,#fover ol b{font-variant-numeric:tabular-nums}
+@font-face{font-family:Luckiest;src:url(lib/luckiest-guy-latin-400-normal.woff2)}
+body[data-game=acker]{--bg:#fff4d6;--panel:#ffd98a;--line:#e8b85a;--ink:#2b1d3a;--dim:#5c4a63;--hot:#e4392f}body[data-game=acker] h1,body[data-game=acker] h2,body[data-game=acker] .big{font-family:Luckiest,Exo,sans-serif;font-style:normal;font-weight:400;letter-spacing:.01em}body[data-game=acker] h1{font-size:clamp(46px,12vw,72px);color:#e4392f;padding-top:.12em}body[data-game=acker] h2{font-size:34px;padding-top:.12em}body[data-game=acker] .go{color:#fff}body[data-game=acker] .seg [aria-pressed=true]{background:#2b1d3a;color:#fff4d6}body[data-game=acker] .seg button{font-size:15px}
+.tile[data-game=acker] b{font:400 30px/1.05 Luckiest,Exo;color:#ffe15a;padding-top:.15em}
+#acker{position:fixed;inset:0;background:#8fd6fb}#ac{width:100%;height:100%;touch-action:none}#astart>div,#aover>div{background:#fff4d6f2;border-radius:22px;padding:22px 20px;box-shadow:0 10px 40px #2b1d3a55}#aNames{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#aNames input{padding:0 8px}
+#aui button{position:fixed}#aMenu{top:max(12px,env(safe-area-inset-top));right:12px;background:#fff4d6e0}#aL,#aR{bottom:max(16px,env(safe-area-inset-bottom));width:84px;height:76px;font-size:44px;line-height:1;background:#fff4d6cc;touch-action:none}#aL{left:12px}#aR{right:12px}
+#apause{position:fixed;inset:0;background:#2b1d3a99;display:grid;place-items:center;padding:20px;z-index:5;overflow:auto}#apause>div{width:100%;max-width:340px;display:grid;gap:10px;text-align:center;background:#fff4d6;border-radius:22px;padding:22px}
 </style></head><body>
 <canvas id="c3" hidden></canvas><canvas id="c"></canvas><canvas id="o" hidden></canvas>
 <section id="hub" class="scr"><div>
   <h1>Spielhalle</h1><p>Such dir ein Spiel aus. Level, Name und Online-Räume gelten überall.</p>
   <button class="tile" data-game="flip"><canvas id="pFlip" width="1040" height="460"></canvas><span><b>Glockenturm</b><small>Klassischer Flipper für dich allein, mit Missionen und Multiball</small></span></button>
+  <button class="tile" data-game="acker"><canvas id="pAcker" width="1040" height="460"></canvas><span><b>Ackeralarm</b><small>Aliens abschießen und Zieltraining, 1 bis 9 Spieler reihum</small></span></button>
   <button class="tile" data-game="air"><canvas id="pAir" width="960" height="420"></canvas><span><b>Airhockey</b><small>1 bis 6 Spieler, auch als Party</small></span></button>
   <button class="tile" data-game="pin"><canvas id="pPin" width="960" height="420"></canvas><span><b>Pinball</b><small>1 bis 6 Spieler, gegeneinander oder Koop</small></span></button>
   <p>Als Nächstes geplant: Minigolf, Tischkicker und Bowling.</p>
@@ -130,6 +137,18 @@ body[data-game=flip]{--bg:#0d0716;--panel:#2a1738;--line:#4b2c5e;--ink:#fff3d8;-
   <h2 id="oTitle"></h2><ol id="oList"></ol><p id="oRank"></p>
   <button class="go" id="bAgain">Nochmal</button><button id="bSwap">Charakter, Puck oder Tisch wechseln</button><button data-home>Zum Menü</button><div id="oXp"></div>
 </div></section>
+<div id="acker" hidden><canvas id="ac"></canvas></div>
+<div id="aui" hidden><button id="aMenu">Pause</button><button id="aL" class="jagd" aria-label="Nach links schauen">‹</button><button id="aR" class="jagd" aria-label="Nach rechts schauen">›</button></div>
+<section id="astart" class="scr" hidden><div>
+  <h1>Ackeralarm</h1><div class="seg" id="aMode"></div><p id="aText"></p>
+  <button class="go" id="aGo">Los</button>
+  <div><div class="lab">Spieler, reihum an diesem Gerät</div><div class="seg" id="aNum"></div></div><div id="aNames"></div>
+  <ol id="aList"></ol><p id="aSec"></p><p>Schießen: Klick oder Tipp. Nachladen: Rechtsklick, R oder auf die Tomaten tippen. Umschauen: Maus an den Rand oder A und D.</p><button data-aexit>Andere Spiele</button>
+</div></section>
+<section id="aover" class="scr" hidden><div>
+  <h2 id="aoTitle"></h2><div class="big" id="aoScore" style="font-size:clamp(38px,11vw,64px)"></div><p id="aoStats"></p><button class="go" id="aAgain">Nochmal</button><button id="aBack">Anderer Modus</button><button data-aexit>Andere Spiele</button><ol id="aoList"></ol><div id="aoXp"></div>
+</div></section>
+<div id="apause" hidden><div><h2>Pause</h2><button class="go" id="aRes">Weiterspielen</button><button id="aMus"></button><button id="aSnd"></button><button id="aNew">Neu starten</button><button data-aexit>Spiel verlassen</button></div></div>
 <div id="flipper" hidden><canvas id="fc"></canvas><canvas id="dmd" aria-label="Anzeige des Flippers"></canvas></div>
 <div id="fui" hidden><button id="fMenu">Pause</button><button id="nL" aria-label="Von links rempeln">›</button><button id="nR" aria-label="Von rechts rempeln">‹</button><button id="fPl" hidden>Halten und loslassen</button></div>
 <section id="fstart" class="scr" hidden><div>
@@ -148,5 +167,5 @@ body[data-game=flip]{--bg:#0d0716;--panel:#2a1738;--line:#4b2c5e;--ink:#fff3d8;-
 <div id="ask" hidden><b id="askT"></b><div class="row"><button id="bYes">Ja (J)</button><button id="bNo">Nein (N)</button></div></div>
 <div id="evt" hidden><b></b><span></span></div>
 <button id="sk" hidden><span></span></button><div id="msg" role="status" hidden></div>
-<script src="lib/peerjs.min.js"></script><script src="sim.js?v=10"></script><script src="pin.js?v=10"></script><script src="progress.js?v=10"></script><script src="view.js?v=10"></script><script src="view3d.js?v=10"></script><script src="flipper.js?v=10"></script><script src="flipper-art.js?v=10"></script><script src="flipper3d.js?v=10"></script><script src="klassik.js?v=10"></script><script src="app.js?v=10"></script>
+<script src="lib/peerjs.min.js"></script><script src="sim.js?v=11"></script><script src="pin.js?v=11"></script><script src="progress.js?v=11"></script><script src="view.js?v=11"></script><script src="view3d.js?v=11"></script><script src="flipper.js?v=11"></script><script src="flipper-art.js?v=11"></script><script src="flipper3d.js?v=11"></script><script src="klassik.js?v=11"></script><script src="acker-art.js?v=11"></script><script src="acker.js?v=11"></script><script src="app.js?v=11"></script>
 </body></html>
